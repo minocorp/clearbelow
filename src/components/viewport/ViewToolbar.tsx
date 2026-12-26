@@ -29,11 +29,12 @@ export function ViewToolbar({ preset, onPreset, onReset, showGistBuffer, onShowG
           {id}
         </button>
       ))}
-      <button type="button" onClick={onReset} className={`${ITEM} text-muted hover:bg-row hover:text-ink`}>Reset</button>
+      <button type="button" onClick={onReset} title="Reset camera to isometric view" className={`${ITEM} text-muted hover:bg-row hover:text-ink`}>Reset</button>
       <button
         type="button"
         role="switch"
         aria-checked={showGistBuffer}
+        title="Show the 8-cell downwind box[] discretization enforced by PostgreSQL 17 EXCLUDE USING gist"
         onClick={() => onShowGistBuffer(!showGistBuffer)}
         className={`flex items-center gap-2 whitespace-nowrap ${ITEM} hover:bg-row ${showGistBuffer ? "text-ink" : "text-muted"}`}
       >

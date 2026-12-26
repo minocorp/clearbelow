@@ -26,8 +26,8 @@ function Findings({ findings }: { findings: CsvAuditFinding[] }) {
             <th>Clash</th>
             <th>Permits</th>
             <th className="text-right">Z overlap (m)</th>
-            <th>SAT core</th>
-            <th>GiST buffer</th>
+            <th title="Exact 2D Separating Axis Theorem intersection between footprint and rotated wind plume">SAT core</th>
+            <th title="8-cell box[] discretization enforced by PostgreSQL 17 EXCLUDE USING gist">GiST buffer</th>
           </tr>
         </thead>
         <tbody>
@@ -83,32 +83,50 @@ export function CsvAudit({ windDeg, onClose }: { windDeg: number; onClose: () =>
     }
   };
 
+  const downloadSample = () => {
+    const blob = new Blob([buildSampleTurnaroundCsv()], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "clearbelow-50-permits-sample.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
-    <Sheet title="Audit 50-permit CSV" placement="right" onClose={onClose}>
-      <div className="space-y-4 p-4">
+    <Sheet title="Batch permit CSV audit" placement="right" onClose={onClose}>
+      <div className="space-y-3 p-4">
         <p className="max-w-[58ch] text-muted">
-          Checks every pair of permits in the file for overlap in space, elevation and time, with wind from{" "}
+          Checks every pair of permits (up to {CSV_ROW_LIMIT} rows) for overlap in space, elevation and time, with wind from{" "}
           <span className="num text-ink">{windDeg}° {compassLabel(windDeg)}</span>.
         </p>
         {backendConfigured ? (
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn" onClick={() => run("50-permit turnaround sample", buildSampleTurnaroundCsv())}>
-              Load 50-permit turnaround sample
-            </button>
-            <label className="btn focus-within:outline-2 focus-within:outline-ink">
-              Upload CSV file
-              <input
-                type="file"
-                accept=".csv,text/csv"
-                className="sr-only"
-                onChange={async (e) => {
-                  const file = e.target.files?.[0];
-                  e.target.value = "";
-                  if (file) await run(file.name, await file.text());
-                }}
-              />
-            </label>
-          </div>
+          <>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="btn-primary" onClick={() => run("50-permit turnaround sample", buildSampleTurnaroundCsv())}>
+                Load 50-permit sample
+              </button>
+              <label className="btn focus-within:outline-2 focus-within:outline-ink">
+                Upload CSV file
+                <input
+                  type="file"
+                  accept=".csv,text/csv"
+                  className="sr-only"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (file) await run(file.name, await file.text());
+                  }}
+                />
+              </label>
+              <button type="button" className="btn" onClick={downloadSample}>
+                Download sample CSV
+              </button>
+            </div>
+            <p className="num text-[10.5px] leading-relaxed text-muted">
+              Columns: ptw_code, title, contractor, hazard_type, deck_index, x_m, y_m, radius_m, z_bottom_m, z_top_m, plume_length_m, plume_half_w0_m, plume_half_w1_m, start_at, end_at
+            </p>
+          </>
         ) : (
           <p>The audit runs in PostgreSQL. This offline preview has no backend.</p>
         )}

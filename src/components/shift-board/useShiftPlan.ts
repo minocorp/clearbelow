@@ -7,13 +7,35 @@ import {
   scanPlan,
   type ShiftPlan,
 } from "@/lib/plan";
-import type { PermitRow, PlantUnit } from "@/lib/types";
+import type { ClashResult, PermitRow, PlantUnit, SafeSlot, WindRoseSector } from "@/lib/types";
 
 const RETRY_MS = 3000;
 const NOON = 12;
 
+export interface InitialBoardData {
+  units: PlantUnit[];
+  unit: PlantUnit;
+  permits: PermitRow[];
+  clashes: ClashResult[];
+  slots: SafeSlot[];
+  sectors: WindRoseSector[];
+  latencyMs: number;
+}
+
 type Check = Awaited<ReturnType<typeof checkPlan>> & { plan: ShiftPlan };
 type Scan = Awaited<ReturnType<typeof scanPlan>>;
+
+function permitsSig(permits: PermitRow[]): string {
+  return permits.map((p) => `${p.id}:${p.status}:${p.fire_blanket_z_m ?? ""}:${p.work_window}`).join("|");
+}
+
+function checkKey(unitId: string, permits: PermitRow[], plan: ShiftPlan, attempt: number): string {
+  return `${unitId}#${plan.windDeg}#${plan.blanket ? 1 : 0}#${plan.movedWindow ?? ""}#${attempt}#${permitsSig(permits)}`;
+}
+
+function scanKey(unitId: string, permits: PermitRow[], plan: ShiftPlan, attempt: number): string {
+  return `${unitId}#${plan.blanket ? 1 : 0}#${plan.movedWindow ?? ""}#${attempt}#${permitsSig(permits)}`;
+}
 
 /** Runs `job` for the newest input only: one request in flight, the latest input queued behind it. */
 function useLatest<T>(job: (() => Promise<T>) | null, onResult: (result: T) => void, onError: () => void) {
@@ -39,17 +61,44 @@ function useLatest<T>(job: (() => Promise<T>) | null, onResult: (result: T) => v
   }, [job, onResult, onError]);
 }
 
-export function useShiftPlan() {
-  const [units, setUnits] = useState<PlantUnit[]>([]);
-  const [unit, setUnit] = useState<PlantUnit | null>(null);
-  const [permits, setPermits] = useState<PermitRow[]>([]);
-  const [plan, setPlan] = useState<ShiftPlan>({ windDeg: 0, blanket: false, movedWindow: null });
-  const [hour, setHour] = useState(NOON);
-  const [check, setCheck] = useState<Check | null>(null);
-  const [scan, setScan] = useState<Scan | null>(null);
+function openingHour(clashes: ClashResult[]): number {
+  const overlap = clashes.length > 0 ? overlapHours(clashes[0]) : null;
+  return overlap ? (overlap.startHour + overlap.endHour) / 2 : NOON;
+}
+
+export function useShiftPlan(initialData?: InitialBoardData) {
+  const initialPlan: ShiftPlan = initialData
+    ? { windDeg: initialData.unit.forecast_wind_deg, blanket: false, movedWindow: null }
+    : { windDeg: 0, blanket: false, movedWindow: null };
+
+  const [units, setUnits] = useState<PlantUnit[]>(() => initialData?.units ?? []);
+  const [unit, setUnit] = useState<PlantUnit | null>(() => initialData?.unit ?? null);
+  const [permits, setPermits] = useState<PermitRow[]>(() => initialData?.permits ?? []);
+  const [plan, setPlan] = useState<ShiftPlan>(() => initialPlan);
+  const [hour, setHour] = useState<number>(() => (initialData ? openingHour(initialData.clashes) : NOON));
+  const [check, setCheck] = useState<Check | null>(() =>
+    initialData
+      ? {
+          unitId: initialData.unit.id,
+          clashes: initialData.clashes,
+          slots: initialData.slots,
+          latencyMs: initialData.latencyMs,
+          plan: initialPlan,
+        }
+      : null
+  );
+  const [scan, setScan] = useState<Scan | null>(() =>
+    initialData ? { unitId: initialData.unit.id, sectors: initialData.sectors } : null
+  );
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const requestedUnit = useRef<PlantUnit | null>(null);
+  const requestedUnit = useRef<PlantUnit | null>(initialData?.unit ?? null);
+  const settledCheckKey = useRef<string | null>(
+    initialData ? checkKey(initialData.unit.id, initialData.permits, initialPlan, 0) : null
+  );
+  const settledScanKey = useRef<string | null>(
+    initialData ? scanKey(initialData.unit.id, initialData.permits, initialPlan, 0) : null
+  );
 
   /** Opens a unit at its forecast wind, or keeps `kept` when the same unit is being re-read. */
   const openUnit = useCallback(async (next: PlantUnit, kept?: ShiftPlan) => {
@@ -57,21 +106,26 @@ export function useShiftPlan() {
     try {
       const rows = await fetchUnitPermits(next.id);
       const opening = kept ?? { windDeg: next.forecast_wind_deg, blanket: false, movedWindow: null };
-      const first = await checkPlan(next, rows, opening);
+      const [first, rose] = await Promise.all([
+        checkPlan(next, rows, opening),
+        scanPlan(next, rows, { windDeg: 0, blanket: opening.blanket, movedWindow: opening.movedWindow }),
+      ]);
       if (requestedUnit.current !== next) return;
+      settledCheckKey.current = checkKey(next.id, rows, opening, attempt);
+      settledScanKey.current = scanKey(next.id, rows, opening, attempt);
       setUnit(next);
       setPermits(rows);
       setPlan(opening);
       setCheck({ ...first, plan: opening });
+      setScan(rose);
       if (!kept) {
-        const overlap = first.clashes.length > 0 ? overlapHours(first.clashes[0]) : null;
-        setHour(overlap ? (overlap.startHour + overlap.endHour) / 2 : NOON);
+        setHour(openingHour(first.clashes));
       }
       setFailed(false);
     } catch {
       if (requestedUnit.current === next) setFailed(true);
     }
-  }, []);
+  }, [attempt]);
 
   useEffect(() => {
     if (units.length > 0) return;
@@ -98,12 +152,27 @@ export function useShiftPlan() {
   const checkJob = useMemo(() => {
     if (!unit) return null;
     const next = { windDeg, blanket, movedWindow };
-    return async () => ({ ...(await checkPlan(unit, permits, next)), plan: next });
+    const key = checkKey(unit.id, permits, next, attempt);
+    if (settledCheckKey.current === key) return null;
+    return async () => {
+      const result = { ...(await checkPlan(unit, permits, next)), plan: next };
+      settledCheckKey.current = key;
+      return result;
+    };
   }, [unit, permits, windDeg, blanket, movedWindow, attempt]);
-  const scanJob = useMemo(
-    () => (unit ? () => scanPlan(unit, permits, { windDeg: 0, blanket, movedWindow }) : null),
-    [unit, permits, blanket, movedWindow, attempt]
-  );
+
+  const scanJob = useMemo(() => {
+    if (!unit) return null;
+    const next = { windDeg: 0, blanket, movedWindow };
+    const key = scanKey(unit.id, permits, next, attempt);
+    if (settledScanKey.current === key) return null;
+    return async () => {
+      const result = await scanPlan(unit, permits, next);
+      settledScanKey.current = key;
+      return result;
+    };
+  }, [unit, permits, blanket, movedWindow, attempt]);
+
   const onCheck = useCallback((result: Check) => {
     setCheck(result);
     setFailed(false);

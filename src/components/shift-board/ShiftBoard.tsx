@@ -22,7 +22,7 @@ import { PermitRegister } from "./PermitRegister";
 import { ShiftTimeline } from "./ShiftTimeline";
 import { StatusStrip } from "./StatusStrip";
 import { TopBar } from "./TopBar";
-import { useShiftPlan } from "./useShiftPlan";
+import { type InitialBoardData, useShiftPlan } from "./useShiftPlan";
 
 const PlantViewport3D = dynamic(() => import("@/components/viewport/PlantViewport3D").then((m) => m.PlantViewport3D), {
   ssr: false,
@@ -40,8 +40,8 @@ function copyName(source: PlantUnit, units: PlantUnit[]): string {
 
 const reason = (error: unknown, fallback: string) => (error instanceof Error ? error.message : fallback);
 
-export function ShiftBoard() {
-  const board = useShiftPlan();
+export function ShiftBoard({ initialData }: { initialData?: InitialBoardData }) {
+  const board = useShiftPlan(initialData);
   const { units, unit, permits, plan, change, hour, setHour, openUnit, reloadUnits, refresh, failed, retry, check, sectors } = board;
   const [pickedId, setPickedId] = useState<string | null>(null);
   const [inspectorOpen, setInspectorOpen] = useState(false);
@@ -55,8 +55,13 @@ export function ShiftBoard() {
   const [problem, setProblem] = useState<string | null>(null);
 
   useEffect(() => {
-    getAuthUser().then(setUser, () => undefined);
-  }, []);
+    getAuthUser()
+      .then((u) => {
+        setUser(u);
+        if (u) void reloadUnits();
+      })
+      .catch(() => undefined);
+  }, [reloadUnits]);
 
   const setWind = useCallback((windDeg: number) => change({ windDeg }), [change]);
 
@@ -208,6 +213,7 @@ export function ShiftBoard() {
         </div>
         <div className="flex min-w-0 flex-col max-lg:order-1 lg:min-h-0">
           <StatusStrip
+            unit={unit}
             clashes={clashes ?? null}
             plan={check?.plan ?? plan}
             hotWork={hotWork}

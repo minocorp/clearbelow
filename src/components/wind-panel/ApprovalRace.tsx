@@ -4,7 +4,12 @@ import { backendConfigured } from "@/lib/amplify";
 import type { RaceAttemptResult } from "@/lib/types";
 
 const RACE_WIND_DEG = 315;
-const STATUS_TEXT: Record<number, string> = { 201: "Created", 409: "Conflict", 500: "Internal Server Error" };
+const STATUS_TEXT: Record<number, string> = {
+  201: "Created",
+  409: "Conflict",
+  429: "Too Many Requests",
+  500: "Internal Server Error",
+};
 
 const SUPERVISORS = [
   { role: "A", ptwCode: "PTW-2041", job: "Deck 3 hot work" },
@@ -34,7 +39,7 @@ function outcome(attempts: RaceAttemptResult[]): string {
 function Attempt({ supervisor, attempt }: { supervisor: (typeof SUPERVISORS)[number]; attempt: RaceAttemptResult | undefined }) {
   const rows: Array<[string, string | number | undefined]> = attempt
     ? [
-        ["Response time", `${attempt.durationMs.toFixed(1)} ms`],
+        ["PG17 tx time", `${attempt.durationMs.toFixed(1)} ms`],
         ["txid_current()", attempt.txid],
         ["sha256", attempt.auditHash],
         ["sqlstate", attempt.sqlstate],
@@ -53,7 +58,7 @@ function Attempt({ supervisor, attempt }: { supervisor: (typeof SUPERVISORS)[num
         {rows.filter(([, value]) => value !== undefined).map(([label, value]) => (
           <div key={label} className="grid grid-cols-[104px_1fr] gap-2 border-b border-rule py-1.5 text-[11.5px]">
             <dt className="num text-muted">{label}</dt>
-            <dd className={`num min-w-0 break-all ${label === "detail" ? "max-h-24 overflow-y-auto text-muted" : ""}`}>{value}</dd>
+            <dd className={`num min-w-0 break-all ${label === "detail" ? "leading-relaxed text-muted" : ""}`}>{value}</dd>
           </div>
         ))}
       </dl>

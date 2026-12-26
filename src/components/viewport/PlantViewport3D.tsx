@@ -20,8 +20,11 @@ function clashLabel(unit: PlantSize, clash: ClashVisual): SceneLabel {
     position: [sx + CLASH_RING * 0.8, sy, sz + CLASH_RING * 0.8],
     anchor: "top",
     node: (
-      <div className="num rounded-[2px] border border-stop bg-[#1c0d10] px-2 py-1 text-[11px] leading-tight">
-        <div className="font-semibold text-[#ff8080]">23P01 clash</div>
+      <div
+        className="num pointer-events-auto rounded-[2px] border border-stop bg-[#1c0d10] px-2 py-1 text-[11px] leading-tight"
+        title="PostgreSQL 17 SQLSTATE 23P01: exclusion_violation on permit_conflict_tokens"
+      >
+        <div className="font-semibold text-[#ff8080]">PG17 23P01 clash</div>
         <div>{clash.permitACode} / {clash.permitBCode}</div>
       </div>
     ),
@@ -34,7 +37,7 @@ function deckLabel(unit: PlantSize, z: number, index: number): SceneLabel {
     position: toScene(unit, 0, unit.depthM, z),
     anchor: "right",
     node: (
-      <div className="num flex gap-2 text-[10px] text-muted max-sm:rounded-[2px] max-sm:bg-canvas/70 max-sm:px-1 sm:pr-2.5">
+      <div className="num flex gap-2 text-[10px] text-muted max-sm:-translate-x-1 max-sm:rounded-[2px] max-sm:bg-canvas/85 max-sm:px-1 sm:pr-2.5">
         <span className="text-ink max-sm:hidden">Deck {index}</span>
         <span>{z.toFixed(1)} m</span>
       </div>
@@ -130,7 +133,7 @@ export function PlantViewport3D(props: PlantViewport3DProps) {
     setView({ preset });
     setMoved(false);
   }, []);
-  const resetView = () => frame(view.preset);
+  const resetView = useCallback(() => frame("Iso"), [frame]);
   const markMoved = useCallback(() => setMoved(true), []);
   const labelLayer = useRef<HTMLDivElement>(null);
 
