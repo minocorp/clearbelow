@@ -1,5 +1,7 @@
 # ClearBelow
 
+**Live Demo (Zero Login Required):** [https://clearbelow.amplify.app](https://clearbelow.amplify.app)
+
 **Paper permits never look down.** ClearBelow is a 4D (space × deck elevation × wind × time) industrial plant SIMOPS safety control board enforced at the database kernel level by **PostgreSQL 17 GiST exclusion constraints** on **AWS Amplify Gen 3** ($0.00/month Basic tier).
 
 Built for the **AWS Amplify Your Ideas Hackathon (2027)** (`#workplace-efficiency`).
@@ -22,7 +24,7 @@ ClearBelow brings deterministic 4D physical conflict prevention to any turnaroun
 ## Observed Latency & Cost
 
 - **Local Amplify Gen 3 Stack (`localhost:3001`)**: `simulate_unit_clashes` ~11–35 ms, 50-row `audit_csv_batch` ~19 ms, concurrent 2-supervisor ACID race ~18–26 ms.
-- **Cloud Amplify Gen 3 (`us-east-1`, measured from Seoul, KR)**: concurrent `/api/demo/race` (`201` vs `409 PG 23P01`) ~528–539 ms full round-trip including cross-Pacific RTT and SigV4 execution.
+- **Cloud Amplify Gen 3 (`us-east-1`, measured from Seoul, KR)**: concurrent `/api/demo/race` (`201 Created` vs `409 PG 23P01`) ~336–391 ms full round-trip including cross-Pacific RTT and SigV4 execution (`https://clearbelow.amplify.app`).
 - **Monthly Operating Cost**: **$0.00/month** on AWS Amplify Gen 3 Basic (zero Bedrock calls, zero paid third-party APIs, zero `anon` writes, 3-day read-only GitHub Actions keep-alive cron preventing the 7-day Basic idle pause).
 
 ## Run Locally
