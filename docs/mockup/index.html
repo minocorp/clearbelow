@@ -1,0 +1,1639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ClearBelow — 4D Plant SIMOPS Control Board</title>
+<style>
+  :root {
+    --bg: #080b10;
+    --panel: #0e131b;
+    --panel-2: #131a25;
+    --panel-3: #192231;
+    --border: rgba(148, 163, 184, 0.14);
+    --border-strong: rgba(148, 163, 184, 0.26);
+    --text: #eef2f7;
+    --muted: #8b99ad;
+    --dim: #5c6a7d;
+    --amber: #f59e0b;
+    --amber-soft: rgba(245, 158, 11, 0.16);
+    --red: #ef4444;
+    --red-bright: #ff4d5a;
+    --red-soft: rgba(239, 68, 68, 0.15);
+    --cyan: #22d3ee;
+    --cyan-soft: rgba(34, 211, 238, 0.14);
+    --emerald: #10b981;
+    --emerald-soft: rgba(16, 185, 129, 0.15);
+    --violet: #a78bfa;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 13px;
+    line-height: 1.4;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .app {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  /* Top bar */
+  .topbar {
+    height: 52px;
+    flex: 0 0 52px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 16px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    gap: 12px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .logo-mark {
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
+    background: linear-gradient(135deg, #f59e0b 0%, #ef4444 100%);
+    display: grid;
+    place-items: center;
+    box-shadow: 0 0 18px rgba(245, 158, 11, 0.28);
+    flex-shrink: 0;
+  }
+  .brand-title {
+    font-weight: 700;
+    font-size: 14px;
+    letter-spacing: -0.02em;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .brand-sub {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--muted);
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    padding: 1px 6px;
+    border-radius: 4px;
+  }
+
+  .preset-bar {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    padding: 3px;
+    border-radius: 8px;
+  }
+  .preset-btn {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 11.5px;
+    font-weight: 500;
+    padding: 5px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.15s ease;
+  }
+  .preset-btn:hover { color: var(--text); }
+  .preset-btn.active {
+    background: var(--panel-3);
+    color: var(--text);
+    box-shadow: inset 0 0 0 1px var(--border-strong);
+  }
+
+  .top-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .pg-pill {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: #9ae6b4;
+    background: rgba(16, 185, 129, 0.1);
+    border: 1px solid rgba(16, 185, 129, 0.28);
+    padding: 4px 9px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .dot-live {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--emerald);
+    box-shadow: 0 0 8px var(--emerald);
+  }
+  .btn-ghost {
+    border: 1px solid var(--border-strong);
+    background: var(--panel-2);
+    color: var(--text);
+    font-size: 11.5px;
+    font-weight: 500;
+    padding: 6px 10px;
+    border-radius: 7px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+  .btn-ghost:hover { background: var(--panel-3); }
+
+  /* Main 3-panel grid */
+  .main {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 300px 1fr 316px;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  /* Left rail: PTW Shift List */
+  .left-rail {
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .panel-header {
+    padding: 12px 14px 10px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .panel-label {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+  }
+  .shift-meta {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--dim);
+  }
+  .kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(8, 11, 16, 0.45);
+  }
+  .kpi {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 7px 8px;
+  }
+  .kpi-num {
+    font-family: var(--mono);
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.1;
+  }
+  .kpi-num.danger { color: var(--red-bright); }
+  .kpi-num.ok { color: var(--emerald); }
+  .kpi-num.warn { color: var(--amber); }
+  .kpi-sub {
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+
+  .ptw-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .ptw-card {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 10px 11px;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+    position: relative;
+  }
+  .ptw-card:hover { border-color: var(--border-strong); background: var(--panel-3); }
+  .ptw-card.selected {
+    border-color: rgba(245, 158, 11, 0.55);
+    box-shadow: inset 3px 0 0 var(--amber);
+  }
+  .ptw-card.clash {
+    border-color: rgba(239, 68, 68, 0.55);
+    background: linear-gradient(180deg, rgba(239, 68, 68, 0.11) 0%, var(--panel-2) 100%);
+    box-shadow: inset 3px 0 0 var(--red-bright);
+  }
+  .ptw-card.suspended {
+    border-color: rgba(245, 158, 11, 0.5);
+    box-shadow: inset 3px 0 0 var(--amber);
+  }
+  .ptw-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 4px;
+  }
+  .ptw-id {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .badge {
+    font-family: var(--mono);
+    font-size: 9.5px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 4px;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+  }
+  .badge.clash { background: var(--red-soft); color: #ff8a93; border: 1px solid rgba(239,68,68,0.4); }
+  .badge.active { background: var(--emerald-soft); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.35); }
+  .badge.shielded { background: var(--cyan-soft); color: #67e8f9; border: 1px solid rgba(34,211,238,0.35); }
+  .badge.stop { background: var(--amber-soft); color: #fcd34d; border: 1px solid rgba(245,158,11,0.4); }
+
+  .ptw-title {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 4px;
+  }
+  .ptw-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--muted);
+  }
+  .hazard-dot {
+    display: inline-block;
+    width: 7px; height: 7px; border-radius: 50%;
+    margin-right: 4px;
+    vertical-align: middle;
+  }
+
+  .left-footer {
+    padding: 10px 12px;
+    border-top: 1px solid var(--border);
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+    background: var(--panel);
+  }
+  .btn-secondary {
+    border: 1px solid var(--border-strong);
+    background: var(--panel-2);
+    color: var(--text);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 8px 8px;
+    border-radius: 7px;
+    cursor: pointer;
+    text-align: center;
+  }
+  .btn-secondary:hover { background: var(--panel-3); }
+
+  /* Center viewport */
+  .center-stage {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    background:
+      radial-gradient(circle at 50% 42%, rgba(30, 41, 59, 0.42) 0%, rgba(8, 11, 16, 0.96) 72%);
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .clash-banner {
+    margin: 12px 14px 0;
+    padding: 10px 14px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    border: 1px solid rgba(239, 68, 68, 0.45);
+    background: linear-gradient(90deg, rgba(239, 68, 68, 0.16) 0%, rgba(19, 26, 37, 0.92) 70%);
+    transition: all 0.2s ease;
+  }
+  .clash-banner.safe {
+    border-color: rgba(16, 185, 129, 0.42);
+    background: linear-gradient(90deg, rgba(16, 185, 129, 0.14) 0%, rgba(19, 26, 37, 0.92) 70%);
+  }
+  .clash-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .clash-code {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: rgba(239, 68, 68, 0.24);
+    color: #fecaca;
+    border: 1px solid rgba(239, 68, 68, 0.45);
+    white-space: nowrap;
+  }
+  .clash-banner.safe .clash-code {
+    background: rgba(16, 185, 129, 0.2);
+    color: #a7f3d0;
+    border-color: rgba(16, 185, 129, 0.4);
+  }
+  .clash-text strong { font-size: 12.5px; display: block; }
+  .clash-text span { font-size: 11px; color: var(--muted); font-family: var(--mono); }
+
+  .banner-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .btn-primary {
+    border: none;
+    background: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%);
+    color: #0b0f16;
+    font-weight: 700;
+    font-size: 11.5px;
+    padding: 7px 11px;
+    border-radius: 7px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .btn-primary:hover { filter: brightness(1.08); }
+  .btn-emerald {
+    border: 1px solid rgba(16, 185, 129, 0.5);
+    background: rgba(16, 185, 129, 0.18);
+    color: #a7f3d0;
+    font-weight: 700;
+    font-size: 11.5px;
+    padding: 6px 11px;
+    border-radius: 7px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .btn-emerald:hover { background: rgba(16, 185, 129, 0.28); }
+
+  .canvas-wrap {
+    flex: 1;
+    position: relative;
+    min-height: 0;
+    overflow: hidden;
+  }
+  canvas#plantCanvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .canvas-legend {
+    position: absolute;
+    left: 14px;
+    bottom: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    background: rgba(14, 19, 27, 0.86);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(8px);
+    padding: 6px 10px;
+    border-radius: 8px;
+    font-size: 10.5px;
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+  .legend-item { display: flex; align-items: center; gap: 5px; }
+  .swatch { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+
+  .canvas-telemetry {
+    position: absolute;
+    right: 14px;
+    top: 12px;
+    background: rgba(14, 19, 27, 0.88);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(8px);
+    padding: 7px 10px;
+    border-radius: 8px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--muted);
+    text-align: right;
+  }
+  .canvas-telemetry b { color: var(--text); }
+
+  /* Timeline scrubber */
+  .timeline-bar {
+    flex: 0 0 74px;
+    padding: 10px 16px 12px;
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .timeline-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+  .time-tracks {
+    position: relative;
+    height: 22px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .track-bar {
+    position: absolute;
+    height: 7px;
+    border-radius: 3px;
+  }
+  .time-slider {
+    width: 100%;
+    accent-color: var(--amber);
+    cursor: pointer;
+    margin-top: -2px;
+  }
+
+  /* Right rail: Wind Rose & Actions */
+  .right-rail {
+    background: var(--panel);
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .right-section {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+
+  .compass-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+  canvas#windRose {
+    width: 198px;
+    height: 198px;
+    cursor: grab;
+  }
+  .wind-controls {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .wind-controls input[type="range"] {
+    flex: 1;
+    accent-color: var(--cyan);
+  }
+  .wind-readout {
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--cyan);
+    min-width: 72px;
+    text-align: right;
+  }
+  .wind-hint {
+    font-size: 11px;
+    color: var(--muted);
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 7px 9px;
+    width: 100%;
+  }
+
+  .mitigation-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .action-card {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .action-card.active-fix {
+    border-color: rgba(16, 185, 129, 0.45);
+    background: rgba(16, 185, 129, 0.08);
+  }
+  .action-info strong { font-size: 12px; display: block; }
+  .action-info span { font-size: 10.5px; color: var(--muted); font-family: var(--mono); }
+
+  .toggle-btn {
+    border: 1px solid var(--border-strong);
+    background: var(--panel-3);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 5px 9px;
+    border-radius: 6px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .toggle-btn.on {
+    background: var(--emerald);
+    color: #062118;
+    border-color: var(--emerald);
+  }
+
+  .race-box {
+    background: linear-gradient(180deg, rgba(167, 139, 250, 0.09) 0%, var(--panel-2) 100%);
+    border: 1px solid rgba(167, 139, 250, 0.34);
+    border-radius: 9px;
+    padding: 10px 11px;
+  }
+  .race-box p {
+    font-size: 11px;
+    color: var(--muted);
+    margin: 4px 0 9px;
+  }
+  .btn-race {
+    width: 100%;
+    border: none;
+    background: linear-gradient(135deg, #8b5cf6 0%, #6366f1 100%);
+    color: #fff;
+    font-weight: 700;
+    font-size: 11.5px;
+    padding: 8px 10px;
+    border-radius: 7px;
+    cursor: pointer;
+  }
+  .btn-race:hover { filter: brightness(1.08); }
+
+  .sql-chip {
+    margin-top: 8px;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: #93c5fd;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 7px 8px;
+    line-height: 1.45;
+    overflow-x: auto;
+  }
+
+  /* Modal: Concurrent 2-Supervisor ACID Race */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(4, 7, 12, 0.78);
+    backdrop-filter: blur(6px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 40;
+    padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    width: 100%;
+    max-width: 780px;
+    background: var(--panel);
+    border: 1px solid var(--border-strong);
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 28px 80px rgba(0,0,0,0.65);
+  }
+  .modal-head {
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .modal-body {
+    padding: 16px 18px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .race-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .sup-card {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+  }
+  .sup-card.committed {
+    border-color: rgba(16, 185, 129, 0.55);
+    background: linear-gradient(180deg, rgba(16, 185, 129, 0.1) 0%, var(--panel-2) 100%);
+  }
+  .sup-card.rejected {
+    border-color: rgba(239, 68, 68, 0.6);
+    background: linear-gradient(180deg, rgba(239, 68, 68, 0.14) 0%, var(--panel-2) 100%);
+  }
+  .http-log {
+    margin-top: 8px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 9px;
+    color: #cbd5e1;
+    white-space: pre-wrap;
+    line-height: 1.5;
+  }
+  .cleanup-note {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 12px;
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  /* Responsive mobile */
+  @media (max-width: 960px) {
+    .app { height: auto; overflow: auto; }
+    .topbar { height: auto; flex-wrap: wrap; padding: 10px 12px; }
+    .preset-bar { width: 100%; overflow-x: auto; }
+    .main {
+      grid-template-columns: 1fr;
+      overflow: visible;
+    }
+    .center-stage { order: 1; min-height: 460px; }
+    .right-rail { order: 2; border-left: none; border-top: 1px solid var(--border); overflow: visible; }
+    .left-rail { order: 3; border-right: none; border-top: 1px solid var(--border); }
+    .canvas-wrap { height: auto; display: flex; flex-direction: column; }
+    canvas#plantCanvas { height: 320px; }
+    .canvas-legend, .canvas-telemetry {
+      position: static;
+      margin: 6px 12px 0;
+      text-align: left;
+    }
+    .canvas-telemetry { margin-bottom: 8px; }
+    .clash-banner { flex-direction: column; align-items: flex-start; }
+    .race-grid { grid-template-columns: 1fr; }
+    .pg-pill { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- TOP BAR -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo-mark" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#080b10" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-title">
+          ClearBelow
+          <span class="brand-sub">4D SIMOPS · PG17 GiST</span>
+        </div>
+      </div>
+    </div>
+
+    <nav class="preset-bar" aria-label="Plant Turnaround Scenarios">
+      <button class="preset-btn active" data-preset="alkylation">Alkylation Unit · Hot-Work Drop</button>
+      <button class="preset-btn" data-preset="wacker">Polysilicon 5F · HCl Flange</button>
+      <button class="preset-btn" data-preset="paper">Paper Mill · Confined Resin</button>
+    </nav>
+
+    <div class="top-right">
+      <div class="pg-pill"><span class="dot-live"></span> Amplify Gen 3 · PG17 · 6ms</div>
+      <button class="btn-ghost" id="btnPrintCard">Print Shift Card</button>
+      <button class="btn-ghost" id="btnSignIn">Sign in (Workspace)</button>
+    </div>
+  </header>
+
+  <!-- MAIN 3-PANEL BOARD -->
+  <div class="main">
+    <!-- LEFT: PTW SHIFT LIST -->
+    <aside class="left-rail">
+      <div class="panel-header">
+        <span class="panel-label">PTW Shift Board</span>
+        <span class="shift-meta">SHIFT A · 06:00–18:00</span>
+      </div>
+
+      <div class="kpi-strip">
+        <div class="kpi">
+          <div class="kpi-num" id="kpiPermits">6</div>
+          <div class="kpi-sub">Active PTWs</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-num danger" id="kpiClashes">1</div>
+          <div class="kpi-sub">4D Clashes</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-num warn" id="kpiSafeSectors">11/16</div>
+          <div class="kpi-sub">Safe Winds</div>
+        </div>
+      </div>
+
+      <div class="ptw-list" id="ptwList"></div>
+
+      <div class="left-footer">
+        <button class="btn-secondary" id="btnImportCsv">Import 50 CSV PTWs</button>
+        <button class="btn-secondary" id="btnReset">Reset Shift</button>
+      </div>
+    </aside>
+
+    <!-- CENTER: 4-DECK ISOMETRIC PLANT VIEWPORT -->
+    <main class="center-stage">
+      <div class="clash-banner" id="clashBanner">
+        <div class="clash-left">
+          <span class="clash-code" id="clashCode">PG 23P01 CLASH</span>
+          <div class="clash-text">
+            <strong id="clashHeadline">Deck 3 Welding Spark-Drop pierces Deck 1 HCl Flange Plume</strong>
+            <span id="clashDetail">Rule: IGNITION × FLAMMABLE_OPEN · 14.2m vertical drop · Wind 315° NW (12 kt)</span>
+          </div>
+        </div>
+        <div class="banner-actions">
+          <button class="btn-primary" id="btnQuickBlanket">Deploy Fire Blanket</button>
+          <button class="btn-emerald" id="btnQuickReschedule">Snap Safe Slot (+2.5h)</button>
+        </div>
+      </div>
+
+      <div class="canvas-wrap">
+        <canvas id="plantCanvas"></canvas>
+
+        <div class="canvas-legend">
+          <div class="legend-item"><span class="swatch" style="background:#f59e0b"></span> Spark-Drop Prism (Z)</div>
+          <div class="legend-item"><span class="swatch" style="background:#22d3ee"></span> Gas Plume Core (SAT)</div>
+          <div class="legend-item"><span class="swatch" style="background:transparent;border:1.5px dashed #38bdf8"></span> PG17 8-Cell Box Buffer</div>
+          <div class="legend-item"><span class="swatch" style="background:#ef4444"></span> 4D Intersection</div>
+        </div>
+
+        <div class="canvas-telemetry" id="telemetryBox">
+          <div><b>PG17 GiST RPC:</b> 5.4 ms (STABLE · 0 Dead Tuples)</div>
+          <div><b>Overlap Volume:</b> <span id="overlapStat" style="color:#ff8a93">18.4 m³ · Z [0m, 14m)</span></div>
+        </div>
+      </div>
+
+      <div class="timeline-bar">
+        <div class="timeline-head">
+          <span>SHIFT TIMELINE · <b id="timeLabel" style="color:var(--amber)">14:00</b></span>
+          <span style="color:var(--muted)" id="slotLabel">PTW-2041: 13:00–16:00 · PTW-2042: 12:30–15:30</span>
+        </div>
+        <div class="time-tracks" id="timeTracks"></div>
+        <input type="range" class="time-slider" id="timeSlider" min="6" max="18" step="0.5" value="14" aria-label="Shift Hour" />
+      </div>
+    </main>
+
+    <!-- RIGHT: WIND ROSE & ACID INTERLOCK -->
+    <aside class="right-rail">
+      <div class="right-section">
+        <div class="section-head">
+          <span class="panel-label">360° Wind-Rose Scan</span>
+          <span class="shift-meta">16 SECTORS · 1 SQL QUERY</span>
+        </div>
+        <div class="compass-box">
+          <canvas id="windRose" width="396" height="396"></canvas>
+          <div class="wind-controls">
+            <input type="range" id="windSlider" min="0" max="355" step="5" value="315" aria-label="Wind Direction Degrees" />
+            <span class="wind-readout" id="windReadout">315° NW</span>
+          </div>
+          <div class="wind-hint" id="windHint">
+            <b style="color:#ff8a93">Danger cone: 290°–345° (WNW–NNW).</b> Rotating wind triggers live STOP WORK cascade on exposed permits.
+          </div>
+        </div>
+      </div>
+
+      <div class="right-section">
+        <div class="section-head">
+          <span class="panel-label">1-Click Mitigations</span>
+          <span class="shift-meta">tstzmultirange</span>
+        </div>
+        <div class="mitigation-stack">
+          <div class="action-card" id="cardBlanket">
+            <div class="action-info">
+              <strong>Deck 2 Fire Blanket Barrier</strong>
+              <span>Truncates Z: [0m,14m) → [9.5m,14m)</span>
+            </div>
+            <button class="toggle-btn" id="btnToggleBlanket">DEPLOY</button>
+          </div>
+          <div class="action-card" id="cardReschedule">
+            <div class="action-info">
+              <strong>PG17 Safe-Slot Snap</strong>
+              <span>Moves PTW-2041 → 16:00–18:00</span>
+            </div>
+            <button class="toggle-btn" id="btnToggleReschedule">SNAP</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="right-section">
+        <div class="section-head">
+          <span class="panel-label">ACID Concurrency Proof</span>
+          <span class="shift-meta">ZERO WRITE-SKEW</span>
+        </div>
+        <div class="race-box">
+          <strong style="font-size:12px;">2-Supervisor Concurrent Approval Race</strong>
+          <p>Fires two simultaneous POST requests to Amplify Gen 3 Postgres 17. Proves browser JS cannot replace DB-level <code>EXCLUDE USING gist</code>.</p>
+          <button class="btn-race" id="btnOpenRace">▶ Simulate Concurrent Approval Race</button>
+          <div class="sql-chip">EXCLUDE USING gist (
+  unit_id WITH =, rule_id WITH =,
+  role_side WITH &lt;&gt;, xy_box WITH &amp;&amp;,
+  z_envelope WITH &amp;&amp;, work_window WITH &amp;&amp;
+) WHERE (NOT is_symmetric)</div>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<!-- MODAL: 2-SUPERVISOR CONCURRENT RACE -->
+<div class="modal-backdrop" id="raceModal" role="dialog" aria-modal="true" aria-label="2-Supervisor Concurrent Approval Race">
+  <div class="modal">
+    <div class="modal-head">
+      <div>
+        <strong style="font-size:14px;">Live ACID Concurrency Race — PostgreSQL 17 <code>EXCLUDE USING gist</code></strong>
+        <div style="font-size:11px;color:var(--muted);font-family:var(--mono);margin-top:2px;">
+          Promise.all([POST /api/demo/race#tx1, POST /api/demo/race#tx2]) · Isolated session_uuid: 7f9c-4e1a
+        </div>
+      </div>
+      <button class="btn-ghost" id="btnCloseRace">Close</button>
+    </div>
+    <div class="modal-body">
+      <div class="race-grid">
+        <div class="sup-card committed">
+          <div class="ptw-top">
+            <span class="ptw-id">SUPERVISOR A · DECK 3 HOT-WORK</span>
+            <span class="badge active">HTTP 201 COMMITTED</span>
+          </div>
+          <div class="ptw-title">PTW-2041 · Pipe Rack Arc Welding (Bay B2)</div>
+          <div class="http-log">POST /api/demo/race   t = +0.0 ms
+→ INSERT INTO permit_conflict_tokens (
+    rule_id='IGNITION_X_FLAMMABLE',
+    role_side='A', z_envelope='[0,14)',
+    work_window='[13:00,16:00)'
+  )
+← 201 Created (14.2 ms)
+  txid_current: 88421
+  sha256: 9f4a21c8e7...b104</div>
+        </div>
+
+        <div class="sup-card rejected">
+          <div class="ptw-top">
+            <span class="ptw-id">SUPERVISOR B · DECK 1 LINE BREAK</span>
+            <span class="badge clash">HTTP 409 PG 23P01</span>
+          </div>
+          <div class="ptw-title">PTW-2042 · HCl Flange Opening (Bay B2)</div>
+          <div class="http-log">POST /api/demo/race   t = +0.4 ms
+→ INSERT INTO permit_conflict_tokens (
+    rule_id='IGNITION_X_FLAMMABLE',
+    role_side='B', z_envelope='[0,5.5)',
+    work_window='[12:30,15:30)'
+  )
+← 409 Conflict (16.8 ms)
+  sqlstate: "23P01" (exclusion_violation)
+  constraint: "pct_asym_4d_excl"
+  detail: "Conflicting key (unit,rule,xy,z,t)"</div>
+        </div>
+      </div>
+
+      <div class="cleanup-note">
+        <span>✓ Ephemeral demo session rows auto-deleted after proof capture (&lt; 4 KB footprint · 0 DoS)</span>
+        <span style="color:#6ee7b7">Real Postgres 17 ACID · Zero Smoke &amp; Mirrors</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const PRESETS = {
+  alkylation: {
+    name: "Alkylation Unit · Hot-Work Drop",
+    defaultWind: 315,
+    dangerCenter: 315,
+    dangerHalfWidth: 32,
+    permits: [
+      { id: "PTW-2041", title: "Deck 3 Arc Welding — Overhead Rack", deck: 3, bay: [0.58, 0.44], start: 13.0, end: 16.0, type: "IGNITION", contractor: "Apex Mechanical", color: "#f59e0b" },
+      { id: "PTW-2042", title: "Deck 1 Flange Break — Light HC / HCl", deck: 1, bay: [0.30, 0.24], start: 12.5, end: 15.5, type: "FLAMMABLE_OPEN", contractor: "Vanguard Piping", color: "#22d3ee" },
+      { id: "PTW-2043", title: "Deck 2 Crane Lift — Exchanger Bundle", deck: 2, bay: [0.84, 0.26], start: 8.0, end: 11.5, type: "CRANE_LIFT", contractor: "Titan Rigging", color: "#a78bfa" },
+      { id: "PTW-2044", title: "Deck 0 Cold Valve Inspection", deck: 0, bay: [0.22, 0.76], start: 9.0, end: 17.0, type: "COLD_WORK", contractor: "Plant Ops", color: "#10b981" },
+      { id: "PTW-2045", title: "Deck 2 Scaffold Erection — East Column", deck: 2, bay: [0.80, 0.25], start: 7.0, end: 12.0, type: "SCAFFOLD", contractor: "Kestrel Access", color: "#64748b" },
+      { id: "PTW-2046", title: "Deck 0 Radiography NDT — Relief Line", deck: 0, bay: [0.68, 0.75], start: 16.0, end: 18.0, type: "RADIOGRAPHY", contractor: "NDT Global", color: "#ec4899" },
+    ]
+  },
+  wacker: {
+    name: "Polysilicon 5F · HCl Flange",
+    defaultWind: 245,
+    dangerCenter: 245,
+    dangerHalfWidth: 30,
+    permits: [
+      { id: "PTW-5011", title: "Deck 3 Hot Bolt Torquing — Graphite Exch.", deck: 3, bay: [0.62, 0.56], start: 11.0, end: 15.0, type: "IGNITION", contractor: "Delta Millwrights", color: "#f59e0b" },
+      { id: "PTW-5012", title: "Deck 1 Anhydrous HCl Discharge Flange", deck: 1, bay: [0.35, 0.65], start: 10.5, end: 14.5, type: "FLAMMABLE_OPEN", contractor: "Chemline Crew B", color: "#22d3ee" },
+      { id: "PTW-5013", title: "Deck 2 Single Staircase Egress Staging", deck: 2, bay: [0.48, 0.60], start: 8.0, end: 16.0, type: "EGRESS_CROWD", contractor: "InsulPro Crew", color: "#a78bfa" },
+      { id: "PTW-5014", title: "Deck 0 Neutralizer Wash Standby", deck: 0, bay: [0.22, 0.30], start: 7.0, end: 17.0, type: "COLD_WORK", contractor: "Plant HSE", color: "#10b981" },
+    ]
+  },
+  paper: {
+    name: "Paper Mill · Confined Resin",
+    defaultWind: 135,
+    dangerCenter: 135,
+    dangerHalfWidth: 35,
+    permits: [
+      { id: "PTW-8801", title: "Deck 3 Duct Hot-Work & Heat Gun", deck: 3, bay: [0.42, 0.40], start: 13.0, end: 16.5, type: "IGNITION", contractor: "FiberTech Welding", color: "#f59e0b" },
+      { id: "PTW-8802", title: "Deck 1 Vessel Relining — Flammable Resin", deck: 1, bay: [0.62, 0.58], start: 12.0, end: 16.0, type: "FLAMMABLE_OPEN", contractor: "Coatings Corp", color: "#22d3ee" },
+      { id: "PTW-8803", title: "Deck 2 Exhaust Blower Maintenance", deck: 2, bay: [0.24, 0.72], start: 8.0, end: 11.5, type: "COLD_WORK", contractor: "Mill Maint.", color: "#10b981" },
+      { id: "PTW-8804", title: "Deck 0 Confined Space Attendant", deck: 0, bay: [0.62, 0.58], start: 12.0, end: 16.0, type: "STANDBY", contractor: "Safety Watch", color: "#64748b" },
+    ]
+  }
+};
+
+const state = {
+  presetKey: "alkylation",
+  windDeg: 315,
+  hour: 14.0,
+  fireBlanket: false,
+  rescheduled: false,
+  selectedId: "PTW-2041",
+  csvLoaded: false,
+};
+
+function angleDiff(a, b) {
+  let d = Math.abs(((a - b + 540) % 360) - 180);
+  return d;
+}
+
+function compassLabel(deg) {
+  const dirs = ["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"];
+  return dirs[Math.round(deg / 22.5) % 16];
+}
+
+function fmtHour(h) {
+  const hh = Math.floor(h);
+  const mm = Math.round((h - hh) * 60);
+  return `${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}`;
+}
+
+function getActivePermits() {
+  const p = PRESETS[state.presetKey];
+  return p.permits.map((item, idx) => {
+    if (idx === 0 && state.rescheduled) {
+      return { ...item, start: 16.0, end: 18.0 };
+    }
+    return { ...item };
+  });
+}
+
+function computeClash(windOverride = state.windDeg) {
+  const preset = PRESETS[state.presetKey];
+  const permits = getActivePermits();
+  const ign = permits[0];
+  const gas = permits[1];
+  const timeOverlap = !(ign.end <= gas.start || gas.end <= ign.start);
+  const activeNow = state.hour >= Math.max(ign.start, gas.start) && state.hour <= Math.min(ign.end, gas.end);
+  const zOverlap = !state.fireBlanket;
+  const windHits = angleDiff(windOverride, preset.dangerCenter) <= preset.dangerHalfWidth;
+  return {
+    clashing: timeOverlap && zOverlap && windHits,
+    activeNow: timeOverlap && activeNow && zOverlap && windHits,
+    windHits,
+    timeOverlap,
+    zOverlap,
+  };
+}
+
+function renderList() {
+  const listEl = document.getElementById("ptwList");
+  const permits = getActivePermits();
+  const c = computeClash();
+
+  document.getElementById("kpiPermits").textContent = state.csvLoaded ? "50" : String(permits.length);
+  const clashKpi = document.getElementById("kpiClashes");
+  clashKpi.textContent = c.clashing ? (state.csvLoaded ? "4" : "1") : "0";
+  clashKpi.className = "kpi-num " + (c.clashing ? "danger" : "ok");
+
+  let safeSectors = 0;
+  for (let i = 0; i < 16; i++) {
+    if (!computeClash(i * 22.5).clashing) safeSectors++;
+  }
+  const safeEl = document.getElementById("kpiSafeSectors");
+  safeEl.textContent = `${safeSectors}/16`;
+  safeEl.className = "kpi-num " + (safeSectors === 16 ? "ok" : "warn");
+
+  listEl.innerHTML = permits.map((ptw, idx) => {
+    const isClash = c.clashing && (idx === 0 || idx === 1);
+    const isShielded = !c.clashing && idx === 0 && state.fireBlanket;
+    const isMoved = !c.clashing && idx === 0 && state.rescheduled;
+    const badgeClass = isClash ? "clash" : (isShielded ? "shielded" : "active");
+    const badgeText = isClash ? (idx === 0 ? "23P01 CLASH" : "STOP WORK") : (isShielded ? "SHIELDED Z≥9.5m" : (isMoved ? "SAFE SLOT" : "ACTIVE"));
+    return `
+      <div class="ptw-card ${isClash ? 'clash' : ''} ${state.selectedId === ptw.id ? 'selected' : ''}" data-id="${ptw.id}">
+        <div class="ptw-top">
+          <span class="ptw-id"><span class="hazard-dot" style="background:${ptw.color}"></span>${ptw.id}</span>
+          <span class="badge ${badgeClass}">${badgeText}</span>
+        </div>
+        <div class="ptw-title">${ptw.title}</div>
+        <div class="ptw-meta">
+          <span>Deck ${ptw.deck}</span>
+          <span>·</span>
+          <span>${fmtHour(ptw.start)}–${fmtHour(ptw.end)}</span>
+          <span>·</span>
+          <span>${ptw.contractor}</span>
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  if (state.csvLoaded) {
+    listEl.innerHTML += `
+      <div class="ptw-card" style="border-style:dashed;opacity:0.85;">
+        <div class="ptw-top"><span class="ptw-id">+ 44 CSV BATCH PERMITS</span><span class="badge active">AUDITED 2.8s</span></div>
+        <div class="ptw-title">Turnaround_ShiftA_50.csv imported</div>
+        <div class="ptw-meta"><span>3 additional crane/NDT overlaps flagged</span></div>
+      </div>`;
+  }
+
+  listEl.querySelectorAll(".ptw-card[data-id]").forEach(el => {
+    el.addEventListener("click", () => {
+      state.selectedId = el.dataset.id;
+      renderAll();
+    });
+  });
+}
+
+function renderBannerAndControls() {
+  const c = computeClash();
+  const banner = document.getElementById("clashBanner");
+  const code = document.getElementById("clashCode");
+  const headline = document.getElementById("clashHeadline");
+  const detail = document.getElementById("clashDetail");
+  const overlapStat = document.getElementById("overlapStat");
+  const permits = getActivePermits();
+
+  if (c.clashing) {
+    banner.classList.remove("safe");
+    code.textContent = "PG 23P01 CLASH";
+    headline.textContent = `${permits[0].id} Spark-Drop pierces ${permits[1].id} Gas Plume`;
+    detail.textContent = `Rule: IGNITION × FLAMMABLE_OPEN · 14.0m vertical drop · Wind ${state.windDeg}° ${compassLabel(state.windDeg)} (12 kt)`;
+    overlapStat.style.color = "#ff8a93";
+    overlapStat.textContent = "18.4 m³ · Z [0m, 14m) · BLOCKED";
+  } else {
+    banner.classList.add("safe");
+    code.textContent = "0 CLASHES · SAFE";
+    if (state.fireBlanket) {
+      headline.textContent = "Fire Blanket deployed at Deck 2 — Vertical spark drop contained";
+      detail.textContent = `PG17 z_envelope truncated to [9.5m, 14.0m) · Zero intersection with Deck 1 plume`;
+    } else if (state.rescheduled) {
+      headline.textContent = "PTW-2041 moved to earliest safe slot via PG17 tstzmultirange";
+      detail.textContent = `New window: 16:00–18:00 · Zero temporal overlap with Deck 1 flange break`;
+    } else {
+      headline.textContent = `Wind ${state.windDeg}° ${compassLabel(state.windDeg)} carries gas plume clear of hot-work column`;
+      detail.textContent = `All ${permits.length} active permits cleared by PG17 4D GiST exclusion index`;
+    }
+    overlapStat.style.color = "#6ee7b7";
+    overlapStat.textContent = "0.0 m³ · VERIFIED SAFE";
+  }
+
+  const btnB = document.getElementById("btnToggleBlanket");
+  btnB.textContent = state.fireBlanket ? "ACTIVE" : "DEPLOY";
+  btnB.classList.toggle("on", state.fireBlanket);
+  document.getElementById("cardBlanket").classList.toggle("active-fix", state.fireBlanket);
+  document.getElementById("btnQuickBlanket").textContent = state.fireBlanket ? "Remove Fire Blanket" : "Deploy Fire Blanket";
+
+  const btnR = document.getElementById("btnToggleReschedule");
+  btnR.textContent = state.rescheduled ? "MOVED" : "SNAP";
+  btnR.classList.toggle("on", state.rescheduled);
+  document.getElementById("cardReschedule").classList.toggle("active-fix", state.rescheduled);
+  document.getElementById("btnQuickReschedule").textContent = state.rescheduled ? "Undo Reschedule" : "Snap Safe Slot (+2.5h)";
+
+  document.getElementById("windReadout").textContent = `${state.windDeg}° ${compassLabel(state.windDeg)}`;
+  document.getElementById("windSlider").value = state.windDeg;
+  const windHint = document.getElementById("windHint");
+  let safeCount = 0;
+  for (let i = 0; i < 16; i++) if (!computeClash(i * 22.5).clashing) safeCount++;
+  if (safeCount === 16) {
+    windHint.innerHTML = `<b style="color:#6ee7b7">All 16 wind sectors cleared (360° safe).</b> Shift permits remain protected across any wind shift.`;
+  } else {
+    const dc = PRESETS[state.presetKey].dangerCenter;
+    const hw = PRESETS[state.presetKey].dangerHalfWidth;
+    const lo = (dc - hw + 360) % 360;
+    const hi = (dc + hw) % 360;
+    windHint.innerHTML = `<b style="color:#ff8a93">Danger cone: ${lo}°–${hi}° (${compassLabel(dc)}).</b> Rotating wind triggers live STOP WORK cascade on exposed permits.`;
+  }
+  document.getElementById("timeLabel").textContent = fmtHour(state.hour);
+  document.getElementById("slotLabel").textContent =
+    `${permits[0].id}: ${fmtHour(permits[0].start)}–${fmtHour(permits[0].end)} · ${permits[1].id}: ${fmtHour(permits[1].start)}–${fmtHour(permits[1].end)}`;
+
+  // Timeline bars
+  const tracks = document.getElementById("timeTracks");
+  const pct = h => ((h - 6) / 12) * 100;
+  const cursorPct = pct(state.hour);
+  tracks.innerHTML = `
+    <div class="track-bar" style="top:3px;left:${pct(permits[0].start)}%;width:${pct(permits[0].end)-pct(permits[0].start)}%;background:${c.clashing ? '#ef4444' : '#f59e0b'}"></div>
+    <div class="track-bar" style="top:12px;left:${pct(permits[1].start)}%;width:${pct(permits[1].end)-pct(permits[1].start)}%;background:#22d3ee"></div>
+    <div style="position:absolute;top:0;bottom:0;left:${cursorPct}%;width:2px;background:#fff;box-shadow:0 0 8px #fff"></div>
+  `;
+}
+
+function drawWindRose() {
+  const canvas = document.getElementById("windRose");
+  const ctx = canvas.getContext("2d");
+  const w = canvas.width, h = canvas.height;
+  const cx = w / 2, cy = h / 2;
+  const maxR = 148;
+  ctx.clearRect(0, 0, w, h);
+
+  // Rings
+  [0.35, 0.65, 1.0].forEach(f => {
+    ctx.beginPath();
+    ctx.arc(cx, cy, maxR * f, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(148,163,184,0.16)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  });
+
+  // 16 sectors
+  for (let i = 0; i < 16; i++) {
+    const deg = i * 22.5;
+    const isDanger = computeClash(deg).clashing;
+    const a0 = ((deg - 11.25 - 90) * Math.PI) / 180;
+    const a1 = ((deg + 11.25 - 90) * Math.PI) / 180;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, isDanger ? maxR * 0.94 : maxR * 0.72, a0, a1);
+    ctx.closePath();
+    ctx.fillStyle = isDanger ? "rgba(239, 68, 68, 0.36)" : "rgba(16, 185, 129, 0.16)";
+    ctx.fill();
+    ctx.strokeStyle = isDanger ? "rgba(239, 68, 68, 0.7)" : "rgba(16, 185, 129, 0.32)";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+
+  // Cardinal labels
+  ctx.font = "bold 20px ui-monospace, monospace";
+  ctx.fillStyle = "#94a3b8";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("N", cx, cy - maxR - 22);
+  ctx.fillText("S", cx, cy + maxR + 22);
+  ctx.fillText("E", cx + maxR + 22, cy);
+  ctx.fillText("W", cx - maxR - 22, cy);
+
+  // Wind pointer vector
+  const rad = ((state.windDeg - 90) * Math.PI) / 180;
+  const px = cx + Math.cos(rad) * (maxR * 0.95);
+  const py = cy + Math.sin(rad) * (maxR * 0.95);
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.lineTo(px, py);
+  ctx.strokeStyle = "#22d3ee";
+  ctx.lineWidth = 5;
+  ctx.lineCap = "round";
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(px, py, 10, 0, Math.PI * 2);
+  ctx.fillStyle = "#22d3ee";
+  ctx.fill();
+  ctx.strokeStyle = "#080b10";
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  // Center hub
+  ctx.beginPath();
+  ctx.arc(cx, cy, 14, 0, Math.PI * 2);
+  ctx.fillStyle = "#0e131b";
+  ctx.fill();
+  ctx.strokeStyle = "#38bdf8";
+  ctx.lineWidth = 3;
+  ctx.stroke();
+}
+
+function drawPlant(tick = 0) {
+  const canvas = document.getElementById("plantCanvas");
+  const rect = canvas.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  if (canvas.width !== Math.round(rect.width * dpr) || canvas.height !== Math.round(rect.height * dpr)) {
+    canvas.width = Math.round(rect.width * dpr);
+    canvas.height = Math.round(rect.height * dpr);
+  }
+  const ctx = canvas.getContext("2d");
+  ctx.save();
+  ctx.scale(dpr, dpr);
+  const W = rect.width;
+  const H = rect.height;
+  ctx.clearRect(0, 0, W, H);
+
+  const permits = getActivePermits();
+  const clash = computeClash();
+
+  // Isometric projection helper (u,v in [0,1], deck in 0..3)
+  const isNarrow = W < 520;
+  const scale = isNarrow ? Math.min(W * 0.34, H * 0.34, 130) : Math.min(W * 0.35, H * 0.43, 240);
+  const cx = isNarrow ? W * 0.54 : W * 0.50;
+  const baseY = isNarrow ? H * 0.84 : H * 0.80;
+  const deckGap = isNarrow ? Math.min(H * 0.16, 54) : Math.min(H * 0.165, 82);
+
+  function iso(u, v, deck) {
+    const x = (u - v) * scale;
+    const y = (u + v) * scale * 0.48 - deck * deckGap;
+    return [cx + x, baseY + y - scale * 0.48];
+  }
+
+  // Draw vertical structural columns first
+  const corners = [[0,0],[1,0],[1,1],[0,1]];
+  ctx.strokeStyle = "rgba(148, 163, 184, 0.16)";
+  ctx.lineWidth = 1;
+  corners.forEach(([u,v]) => {
+    const [x0,y0] = iso(u,v,0);
+    const [x3,y3] = iso(u,v,3);
+    ctx.beginPath();
+    ctx.moveTo(x0,y0);
+    ctx.lineTo(x3,y3);
+    ctx.stroke();
+  });
+
+  // Draw 4 translucent decks (Deck 0 -> Deck 3)
+  for (let d = 0; d <= 3; d++) {
+    const p00 = iso(0,0,d), p10 = iso(1,0,d), p11 = iso(1,1,d), p01 = iso(0,1,d);
+    ctx.beginPath();
+    ctx.moveTo(...p00); ctx.lineTo(...p10); ctx.lineTo(...p11); ctx.lineTo(...p01);
+    ctx.closePath();
+    ctx.fillStyle = d === 0 ? "rgba(15, 23, 42, 0.72)" : "rgba(17, 24, 39, 0.38)";
+    ctx.fill();
+    ctx.strokeStyle = d === 0 ? "rgba(148,163,184,0.34)" : "rgba(148,163,184,0.22)";
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    // Subtle 4x4 bay grid on each deck
+    ctx.strokeStyle = "rgba(148,163,184,0.08)";
+    ctx.lineWidth = 1;
+    for (let g = 1; g < 4; g++) {
+      const t = g / 4;
+      ctx.beginPath();
+      ctx.moveTo(...iso(t, 0, d)); ctx.lineTo(...iso(t, 1, d));
+      ctx.moveTo(...iso(0, t, d)); ctx.lineTo(...iso(1, t, d));
+      ctx.stroke();
+    }
+
+    // Deck label on left edge
+    const [lx, ly] = iso(0, 1, d);
+    ctx.font = isNarrow ? "600 9.5px ui-monospace, monospace" : "600 10.5px ui-monospace, monospace";
+    ctx.fillStyle = "#94a3b8";
+    ctx.textAlign = "right";
+    const elev = d === 0 ? "0.0m" : `${(d * 4.7).toFixed(1)}m`;
+    ctx.fillText(isNarrow ? `D${d} · ${elev}` : `DECK ${d} · ${elev}`, lx - 8, ly + 4);
+  }
+
+  // Draw Gas Plume on Deck 1 (rotated SAT trapezoid + 8-stepped PG17 axis-aligned boxes)
+  const gas = permits[1];
+  const ign = permits[0];
+  // Downwind vector (blowing FROM windDeg -> towards windDeg + 180)
+  // Align so defaultWind blows from gas.bay directly toward ign.bay!
+  const targetDx = ign.bay[0] - gas.bay[0];
+  const targetDy = ign.bay[1] - gas.bay[1];
+  const targetAngle = Math.atan2(targetDy, targetDx);
+  const deltaRad = ((state.windDeg - PRESETS[state.presetKey].dangerCenter) * Math.PI) / 180;
+  const dirAngle = targetAngle + deltaRad;
+  const dirX = Math.cos(dirAngle);
+  const dirY = Math.sin(dirAngle);
+  const perpX = -dirY;
+  const perpY = dirX;
+  const plumeLen = 0.46;
+
+  // 8-cell PG17 Exclusion Safety Buffer boxes (axis-aligned in u,v space!)
+  const cells = 8;
+  for (let i = 0; i < cells; i++) {
+    const f = (i + 0.5) / cells;
+    const cu = gas.bay[0] + dirX * plumeLen * f;
+    const cv = gas.bay[1] + dirY * plumeLen * f;
+    const half = 0.032 + f * 0.055;
+    const b0 = iso(cu - half, cv - half, gas.deck);
+    const b1 = iso(cu + half, cv - half, gas.deck);
+    const b2 = iso(cu + half, cv + half, gas.deck);
+    const b3 = iso(cu - half, cv + half, gas.deck);
+    ctx.beginPath();
+    ctx.moveTo(...b0); ctx.lineTo(...b1); ctx.lineTo(...b2); ctx.lineTo(...b3);
+    ctx.closePath();
+    ctx.strokeStyle = clash.clashing ? "rgba(255, 92, 108, 0.52)" : "rgba(56, 189, 248, 0.42)";
+    ctx.setLineDash([3, 3]);
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // Smooth SAT Plume trapezoid core
+  const w0 = 0.025, w1 = 0.11;
+  const tipU = gas.bay[0] + dirX * plumeLen;
+  const tipV = gas.bay[1] + dirY * plumeLen;
+  const pA = iso(gas.bay[0] + perpX * w0, gas.bay[1] + perpY * w0, gas.deck);
+  const pB = iso(tipU + perpX * w1, tipV + perpY * w1, gas.deck);
+  const pC = iso(tipU - perpX * w1, tipV - perpY * w1, gas.deck);
+  const pD = iso(gas.bay[0] - perpX * w0, gas.bay[1] - perpY * w0, gas.deck);
+
+  const plumeGrad = ctx.createLinearGradient(pA[0], pA[1], (pB[0]+pC[0])/2, (pB[1]+pC[1])/2);
+  if (clash.clashing) {
+    plumeGrad.addColorStop(0, "rgba(34, 211, 238, 0.55)");
+    plumeGrad.addColorStop(0.55, "rgba(239, 68, 68, 0.42)");
+    plumeGrad.addColorStop(1, "rgba(239, 68, 68, 0.14)");
+  } else {
+    plumeGrad.addColorStop(0, "rgba(34, 211, 238, 0.52)");
+    plumeGrad.addColorStop(1, "rgba(34, 211, 238, 0.08)");
+  }
+  ctx.beginPath();
+  ctx.moveTo(...pA); ctx.lineTo(...pB); ctx.lineTo(...pC); ctx.lineTo(...pD);
+  ctx.closePath();
+  ctx.fillStyle = plumeGrad;
+  ctx.fill();
+  ctx.strokeStyle = clash.clashing ? "rgba(255, 77, 90, 0.85)" : "rgba(34, 211, 238, 0.72)";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Draw Deck 3 Hot-Work Spark-Drop Prism (vertical Z column down to Deck 0, or Deck 2 if Fire Blanket deployed!)
+  const stopDeck = state.fireBlanket ? 2 : 0;
+  const r = 0.075;
+  const topPts = [
+    iso(ign.bay[0]-r, ign.bay[1]-r, ign.deck),
+    iso(ign.bay[0]+r, ign.bay[1]-r, ign.deck),
+    iso(ign.bay[0]+r, ign.bay[1]+r, ign.deck),
+    iso(ign.bay[0]-r, ign.bay[1]+r, ign.deck),
+  ];
+  const botPts = [
+    iso(ign.bay[0]-r, ign.bay[1]-r, stopDeck),
+    iso(ign.bay[0]+r, ign.bay[1]-r, stopDeck),
+    iso(ign.bay[0]+r, ign.bay[1]+r, stopDeck),
+    iso(ign.bay[0]-r, ign.bay[1]+r, stopDeck),
+  ];
+
+  // Translucent amber vertical prism faces
+  const faces = [[1,2],[2,3]];
+  faces.forEach(([a,b]) => {
+    const grad = ctx.createLinearGradient(topPts[a][0], topPts[a][1], botPts[a][0], botPts[a][1]);
+    grad.addColorStop(0, clash.clashing ? "rgba(245, 158, 11, 0.50)" : "rgba(245, 158, 11, 0.36)");
+    grad.addColorStop(1, clash.clashing ? "rgba(239, 68, 68, 0.34)" : "rgba(245, 158, 11, 0.08)");
+    ctx.beginPath();
+    ctx.moveTo(...topPts[a]); ctx.lineTo(...topPts[b]); ctx.lineTo(...botPts[b]); ctx.lineTo(...botPts[a]);
+    ctx.closePath();
+    ctx.fillStyle = grad;
+    ctx.fill();
+  });
+
+  // Vertical prism edges
+  ctx.strokeStyle = clash.clashing ? "rgba(255, 120, 90, 0.85)" : "rgba(245, 158, 11, 0.7)";
+  ctx.lineWidth = 1.25;
+  for (let i = 0; i < 4; i++) {
+    ctx.beginPath();
+    ctx.moveTo(...topPts[i]);
+    ctx.lineTo(...botPts[i]);
+    ctx.stroke();
+  }
+
+  // Animated falling sparks inside column
+  for (let s = 0; s < 14; s++) {
+    const phase = ((tick * 0.015 + s * 0.19) % 1);
+    const sd = ign.deck - phase * (ign.deck - stopDeck);
+    const su = ign.bay[0] + Math.sin(s * 2.1) * 0.045;
+    const sv = ign.bay[1] + Math.cos(s * 1.7) * 0.045;
+    const [sx, sy] = iso(su, sv, sd);
+    ctx.beginPath();
+    ctx.arc(sx, sy, 2.2, 0, Math.PI * 2);
+    ctx.fillStyle = "#fde68a";
+    ctx.fill();
+  }
+
+  // Fire Blanket shield plate on Deck 2 if active
+  if (state.fireBlanket) {
+    const sr = 0.11;
+    const sp = [
+      iso(ign.bay[0]-sr, ign.bay[1]-sr, 2),
+      iso(ign.bay[0]+sr, ign.bay[1]-sr, 2),
+      iso(ign.bay[0]+sr, ign.bay[1]+sr, 2),
+      iso(ign.bay[0]-sr, ign.bay[1]+sr, 2),
+    ];
+    ctx.beginPath();
+    ctx.moveTo(...sp[0]); ctx.lineTo(...sp[1]); ctx.lineTo(...sp[2]); ctx.lineTo(...sp[3]);
+    ctx.closePath();
+    ctx.fillStyle = "rgba(16, 185, 129, 0.36)";
+    ctx.fill();
+    ctx.strokeStyle = "#34d399";
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+
+    const [bx, by] = iso(ign.bay[0]+0.12, ign.bay[1], 2);
+    ctx.font = "700 10.5px ui-monospace, monospace";
+    ctx.fillStyle = "#6ee7b7";
+    ctx.textAlign = "left";
+    ctx.fillText("✓ FIRE BLANKET BARRIER (DECK 2)", bx + 8, by + 3);
+  }
+
+  // Clash flash marker at Deck 1 intersection
+  if (clash.clashing) {
+    const [ix, iy] = iso(ign.bay[0], ign.bay[1], gas.deck);
+    const pulse = 12 + Math.sin(tick * 0.12) * 4;
+    ctx.beginPath();
+    ctx.arc(ix, iy, pulse + 10, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(239, 68, 68, 0.22)";
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(ix, iy, pulse, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255, 77, 90, 0.78)";
+    ctx.fill();
+    ctx.strokeStyle = "#fff";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Callout pill (clamped within canvas bounds)
+    const label = isNarrow ? "PG 23P01 CLASH (14m)" : "CLASH · PG 23P01 (14m DROP × FLANGE)";
+    ctx.font = "700 10.5px ui-monospace, monospace";
+    const tw = ctx.measureText(label).width;
+    const pillW = tw + 16;
+    const px = Math.min(Math.max(10, ix + 16), W - pillW - 10);
+    const py = Math.max(24, iy - 14);
+    ctx.fillStyle = "rgba(127, 29, 29, 0.94)";
+    ctx.strokeStyle = "#ff4d5a";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(px, py - 12, pillW, 22, 5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#fecaca";
+    ctx.textAlign = "left";
+    ctx.fillText(label, px + 8, py + 3);
+  }
+
+  // Draw Permit pins on their respective decks
+  permits.forEach((ptw, idx) => {
+    const [px, py] = iso(ptw.bay[0], ptw.bay[1], ptw.deck);
+    ctx.beginPath();
+    ctx.arc(px, py, idx < 2 ? 6.5 : 4.8, 0, Math.PI * 2);
+    ctx.fillStyle = ptw.color;
+    ctx.fill();
+    ctx.strokeStyle = "#080b10";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    if (idx < 3 || state.selectedId === ptw.id) {
+      ctx.font = isNarrow ? "700 9.5px ui-monospace, monospace" : "700 10.5px ui-monospace, monospace";
+      ctx.fillStyle = "#eef2f7";
+      const tag = `${ptw.id} (${ptw.type.split('_')[0]})`;
+      if (idx === 1) {
+        ctx.textAlign = "right";
+        ctx.fillText(tag, px - 10, py - 4);
+      } else {
+        ctx.textAlign = "left";
+        ctx.fillText(tag, Math.min(px + 10, W - 130), py - 5);
+      }
+    }
+  });
+
+  ctx.restore();
+}
+
+function renderAll() {
+  renderList();
+  renderBannerAndControls();
+  drawWindRose();
+  drawPlant(animTick);
+}
+
+// Event wiring
+document.querySelectorAll(".preset-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".preset-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    state.presetKey = btn.dataset.preset;
+    state.windDeg = PRESETS[state.presetKey].defaultWind;
+    state.fireBlanket = false;
+    state.rescheduled = false;
+    state.selectedId = PRESETS[state.presetKey].permits[0].id;
+    renderAll();
+  });
+});
+
+document.getElementById("windSlider").addEventListener("input", e => {
+  state.windDeg = Number(e.target.value);
+  renderAll();
+});
+
+document.getElementById("timeSlider").addEventListener("input", e => {
+  state.hour = Number(e.target.value);
+  renderAll();
+});
+
+function toggleBlanket() {
+  state.fireBlanket = !state.fireBlanket;
+  renderAll();
+}
+function toggleReschedule() {
+  state.rescheduled = !state.rescheduled;
+  renderAll();
+}
+document.getElementById("btnToggleBlanket").addEventListener("click", toggleBlanket);
+document.getElementById("btnQuickBlanket").addEventListener("click", toggleBlanket);
+document.getElementById("btnToggleReschedule").addEventListener("click", toggleReschedule);
+document.getElementById("btnQuickReschedule").addEventListener("click", toggleReschedule);
+
+document.getElementById("btnImportCsv").addEventListener("click", () => {
+  state.csvLoaded = !state.csvLoaded;
+  renderAll();
+});
+document.getElementById("btnReset").addEventListener("click", () => {
+  state.windDeg = PRESETS[state.presetKey].defaultWind;
+  state.hour = 14.0;
+  state.fireBlanket = false;
+  state.rescheduled = false;
+  state.csvLoaded = false;
+  renderAll();
+});
+
+document.getElementById("btnOpenRace").addEventListener("click", () => {
+  document.getElementById("raceModal").classList.add("open");
+});
+document.getElementById("btnCloseRace").addEventListener("click", () => {
+  document.getElementById("raceModal").classList.remove("open");
+});
+
+// Interactive Wind Rose drag
+const roseCanvas = document.getElementById("windRose");
+let draggingRose = false;
+function updateRoseFromPointer(e) {
+  const r = roseCanvas.getBoundingClientRect();
+  const dx = e.clientX - (r.left + r.width / 2);
+  const dy = e.clientY - (r.top + r.height / 2);
+  let deg = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
+  if (deg < 0) deg += 360;
+  state.windDeg = Math.round(deg / 5) * 5 % 360;
+  renderAll();
+}
+roseCanvas.addEventListener("pointerdown", e => { draggingRose = true; updateRoseFromPointer(e); });
+window.addEventListener("pointermove", e => { if (draggingRose) updateRoseFromPointer(e); });
+window.addEventListener("pointerup", () => { draggingRose = false; });
+
+// Subtle live spark animation
+let animTick = 0;
+function loop() {
+  animTick++;
+  drawPlant(animTick);
+  requestAnimationFrame(loop);
+}
+
+renderAll();
+requestAnimationFrame(loop);
+window.addEventListener("resize", () => drawPlant(animTick));
+</script>
+</body>
+</html>
