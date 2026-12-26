@@ -1,0 +1,73 @@
+import { compassLabel, formatHour } from "@/lib/geometry";
+import { RULE_LABEL } from "@/lib/hazards";
+import { overlapHours, type ShiftPlan } from "@/lib/plan";
+import type { ClashResult, PermitVisual } from "@/lib/types";
+
+interface StatusStripProps {
+  clashes: ClashResult[] | null;
+  plan: ShiftPlan;
+  hotWork: PermitVisual | null;
+  failed: boolean;
+  onRetry: () => void;
+  canMove: boolean;
+  onDeployBlanket: () => void;
+  onMoveToSafeSlot: () => void;
+}
+
+function clearReason(plan: ShiftPlan, hotWork: PermitVisual | null): string {
+  const reasons = [];
+  if (hotWork && plan.blanket) reasons.push(`Fire blanket stops ${hotWork.ptwCode} sparks at ${hotWork.fireBlanketZ?.toFixed(1)} m.`);
+  if (hotWork && plan.movedWindow) {
+    reasons.push(`${hotWork.ptwCode} now runs ${formatHour(hotWork.startHour)}–${formatHour(hotWork.endHour)}.`);
+  }
+  return reasons.join(" ") || "Wind carries the release away from hot work.";
+}
+
+export function StatusStrip(props: StatusStripProps) {
+  const { clashes, plan, hotWork, failed, onRetry, canMove, onDeployBlanket, onMoveToSafeSlot } = props;
+  const wind = `${plan.windDeg}° ${compassLabel(plan.windDeg)}`;
+  const frame = "flex min-h-[52px] flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b px-4 py-2";
+
+  if (failed || !clashes) {
+    return (
+      <div role="status" className={`${frame} border-rule bg-rail`}>
+        <p>{failed ? "Clash check did not complete. Treat this shift as unverified." : "Checking this shift"}</p>
+        {failed && <button type="button" className="btn" onClick={onRetry}>Check again</button>}
+      </div>
+    );
+  }
+
+  if (clashes.length === 0) {
+    return (
+      <div role="status" className={`${frame} border-[#14503d] bg-[#0b1f19]`}>
+        <p>
+          <span className="font-semibold text-clear">Clear at <span className="num">{wind}</span></span>
+          <span className="ml-3">{clearReason(plan, hotWork)}</span>
+        </p>
+      </div>
+    );
+  }
+
+  const [clash] = clashes;
+  const { startHour, endHour } = overlapHours(clash);
+  const pair = [clash.permit_a_code, clash.permit_b_code].sort().join(" and ");
+  return (
+    <div role="status" className={`${frame} border-[#6b2226] bg-[#2a1013]`}>
+      <div>
+        <p className="font-semibold text-[#ff8080]">
+          {RULE_LABEL[clash.rule_id] ?? clash.description}
+          {clashes.length > 1 && `, and ${clashes.length - 1} more`}
+        </p>
+        <p className="num mt-0.5 text-[11.5px]">
+          {pair}, {formatHour(startHour)}–{formatHour(endHour)}, {clash.z_overlap_min.toFixed(1)}–{clash.z_overlap_max.toFixed(1)} m
+        </p>
+      </div>
+      <div className="flex gap-2">
+        {!plan.blanket && <button type="button" className="btn" onClick={onDeployBlanket}>Deploy fire blanket</button>}
+        {!plan.movedWindow && (
+          <button type="button" className="btn" disabled={!canMove} onClick={onMoveToSafeSlot}>Move to safe slot</button>
+        )}
+      </div>
+    </div>
+  );
+}

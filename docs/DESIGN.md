@@ -80,7 +80,7 @@ Full verified SQL lives in [SCHEMA.sql](SCHEMA.sql). Because it uses only `btree
 
 The 3D plant viewport is isolated behind a pure TypeScript prop boundary (`PlantViewport3D.tsx`) with zero Amplify, fetch, or DB imports—allowing high-craft Three.js / React Three Fiber development (e.g., via Claude Code Opus 5.6) completely decoupled from backend plumbing.
 
-### Target Project Layout
+### Project Layout
 ```text
 clearbelow/
 ├── amplify.jsonc
@@ -89,19 +89,22 @@ clearbelow/
 │   └── 20261226000100_seed_csb_presets.sql
 ├── src/
 │   ├── lib/
-│   │   ├── amplify.ts              # Browser createClient + Server service_role SigV4 client
+│   │   ├── amplify.ts              # Browser client + typed RPC wrappers
+│   │   ├── offline.ts              # Same functions without a backend, for static previews
+│   │   ├── plan.ts                 # Shift plan (wind, blanket, moved slot) -> checks and visuals
+│   │   ├── geometry.ts             # Exact JS mirror of SQL build_hazard_boxes()
+│   │   ├── hazards.ts              # Hazard, rule and status labels and colors
 │   │   ├── types.ts                # Shared strict domain types
-│   │   └── csv.ts                  # Client CSV parser + 50-row sample Turnaround CSV
+│   │   └── csv.ts                  # CSV validation, parser + 50-row sample
 │   ├── app/
-│   │   ├── page.tsx                # 3-panel PTW Shift Board
+│   │   ├── page.tsx                # Shift board
 │   │   ├── api/demo/race/route.ts  # Concurrent 2-Supervisor ACID race endpoint
-│   │   └── print/                  # @media print Shift Handover Briefing Card + SHA-256
+│   │   └── print/                  # Shift handover briefing card
 │   └── components/
-│       ├── shift-board/            # Left PTW list, KPI strip, CSV 50-row audit drawer
-│       ├── wind-panel/             # Right 360° Wind-Rose dial, 1-click fixes, Race modal
-│       └── viewport/
-│           ├── PlantViewport3D.tsx # ISOLATED 3D SCENE (Opus 5.6 Handoff Target)
-│           └── geometry.ts         # Exact JS mirror of SQL build_hazard_boxes()
+│       ├── Sheet.tsx               # Modal and slide-over shell
+│       ├── shift-board/            # Board state, register, status strip, timeline, CSV audit
+│       ├── wind-panel/             # Wind rose, mitigations, approval race
+│       └── viewport/               # Three.js scene behind PlantViewport3D props
 ├── scripts/
 │   └── verify-rls-and-acid.mjs     # Automated Data API RLS + 23P01 proof script
 └── docs/
