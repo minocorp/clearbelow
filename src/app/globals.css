@@ -1,0 +1,132 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-plex-sans), system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+}
+
+@theme {
+  --color-canvas: #0a0c10;
+  --color-rail: #101319;
+  --color-row: #161b23;
+  --color-rule: #222834;
+  --color-ink: #e8edf5;
+  --color-muted: #8b95a5;
+  --color-ignition: #f59e0b;
+  --color-vapor: #06b6d4;
+  --color-stop: #ef4444;
+  --color-clear: #10b981;
+  --color-steel: #94a3b8;
+  --color-load: #818cf8;
+}
+
+@layer base {
+  html {
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    color-scheme: dark;
+    font-size: 16px;
+  }
+
+  body {
+    font-size: 13px;
+    line-height: 1.4;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button:not(:disabled),
+  a,
+  label:has(input:not(:disabled)) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 1px;
+  }
+
+  dialog::backdrop {
+    background: rgb(5 6 9 / 0.72);
+  }
+}
+
+@utility num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+@utility btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  padding: 0 11px;
+  border: 1px solid #333c4b;
+  border-radius: 3px;
+  background: var(--color-row);
+  color: var(--color-ink);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+
+  &:hover:not(:disabled) {
+    background: #1e2530;
+    border-color: #465063;
+  }
+
+  &:disabled {
+    opacity: 0.45;
+  }
+
+  @media (pointer: coarse) {
+    min-height: 40px;
+  }
+}
+
+@utility scrubber {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 24px;
+  background: transparent;
+  cursor: ew-resize;
+
+  &::-webkit-slider-runnable-track {
+    height: 2px;
+    background: #333c4b;
+  }
+
+  &::-moz-range-track {
+    height: 2px;
+    background: #333c4b;
+  }
+
+  &::-webkit-slider-thumb {
+    appearance: none;
+    width: 10px;
+    height: 18px;
+    margin-top: -8px;
+    border-radius: 2px;
+    background: var(--color-ink);
+  }
+
+  &::-moz-range-thumb {
+    width: 10px;
+    height: 18px;
+    border: 0;
+    border-radius: 2px;
+    background: var(--color-ink);
+  }
+}
+
+@page {
+  size: A4;
+  margin: 12mm;
+}
+
+@media print {
+  html {
+    background: #fff;
+    color-scheme: light;
+  }
+}
