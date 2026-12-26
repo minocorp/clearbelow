@@ -131,6 +131,32 @@ async function main() {
   });
   assert(Boolean(clashInsErr), `Authenticated clashing permit INSERT refused by PG17 GiST (${clashInsErr?.code})`);
 
+  // 8. Hardening checks: direct units UPDATE blocked (prevents chain_head forgery), invalid blanket Z blocked
+  const { error: forgeErr } = await u1.from("units").update({ chain_head: "FORGED" }).eq("id", cloned.id);
+  assert(Boolean(forgeErr) && forgeErr.code === "42501", `Direct units UPDATE denied with 42501 (${forgeErr?.code})`);
+
+  const { error: blanketBypassErr } = await u1.from("permits").insert({
+    unit_id: cloned.id,
+    owner_id: s1.data.user.id,
+    ptw_code: "PTW-9992",
+    title: "Empty Numrange Bypass Attempt",
+    contractor: "QA",
+    hazard_type: "IGNITION",
+    deck_index: 3,
+    x_m: 22,
+    y_m: 18,
+    radius_m: 3,
+    z_bottom_m: 0,
+    z_top_m: 14.1,
+    fire_blanket_z_m: 14.1,
+    plume_length_m: 0,
+    plume_half_w0_m: 1.2,
+    plume_half_w1_m: 1.2,
+    work_window: "[2027-01-10 13:00+00, 2027-01-10 15:00+00)",
+    status: "ACTIVE",
+  });
+  assert(Boolean(blanketBypassErr), `Invalid fire_blanket_z_m = z_top_m blocked by CHECK (${blanketBypassErr?.code})`);
+
   const { error: delErr } = await u1.from("units").delete().eq("id", cloned.id);
   assert(!delErr, "Authenticated owner DELETE cleans up cloned workspace");
 

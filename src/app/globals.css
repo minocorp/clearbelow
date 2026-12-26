@@ -78,8 +78,8 @@
     opacity: 0.45;
   }
 
-  @media (pointer: coarse) {
-    min-height: 40px;
+  @media (pointer: coarse), (max-width: 640px) {
+    min-height: 38px;
   }
 }
 

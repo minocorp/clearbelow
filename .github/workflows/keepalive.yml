@@ -18,8 +18,8 @@ jobs:
           AMPLIFY_BACKEND_PUBLISHABLE_KEY: ${{ vars.AMPLIFY_BACKEND_PUBLISHABLE_KEY }}
         run: |
           if [ -z "$AMPLIFY_BACKEND_URL" ] || [ -z "$AMPLIFY_BACKEND_PUBLISHABLE_KEY" ]; then
-            echo "Skipping keepalive: AMPLIFY_BACKEND_URL or AMPLIFY_BACKEND_PUBLISHABLE_KEY repository variable is not set."
-            exit 0
+            echo "ERROR: AMPLIFY_BACKEND_URL or AMPLIFY_BACKEND_PUBLISHABLE_KEY repository variable is not set."
+            exit 1
           fi
           code=$(curl -sS -o /dev/null -w "%{http_code}" \
             -H "apikey: $AMPLIFY_BACKEND_PUBLISHABLE_KEY" \

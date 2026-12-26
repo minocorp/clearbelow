@@ -1,9 +1,10 @@
 import { compassLabel, formatHour } from "@/lib/geometry";
 import { RULE_LABEL } from "@/lib/hazards";
 import { overlapHours, type ShiftPlan } from "@/lib/plan";
-import type { ClashResult, PermitVisual } from "@/lib/types";
+import type { ClashResult, PermitVisual, PlantUnit } from "@/lib/types";
 
 interface StatusStripProps {
+  unit: PlantUnit | null;
   clashes: ClashResult[] | null;
   plan: ShiftPlan;
   hotWork: PermitVisual | null;
@@ -27,8 +28,16 @@ function clearReason(plan: ShiftPlan, hotWork: PermitVisual | null, stoppedCodes
   return hotWork ? "Wind carries the release away from hot work." : "No active permits overlap.";
 }
 
+function clashHeading(unit: PlantUnit | null, clash: ClashResult): string {
+  const variant = unit?.template_slug ?? unit?.slug;
+  if (clash.rule_id === "IGNITION_X_FLAMMABLE" && variant === "polysilicon-hcl-flange") {
+    return "Hot work over toxic acid release (Anhydrous HCl)";
+  }
+  return RULE_LABEL[clash.rule_id] ?? clash.description;
+}
+
 export function StatusStrip(props: StatusStripProps) {
-  const { clashes, plan, hotWork, stoppedCodes, canShield, failed, onRetry, canMove, onDeployBlanket, onMoveToSafeSlot } = props;
+  const { unit, clashes, plan, hotWork, stoppedCodes, canShield, failed, onRetry, canMove, onDeployBlanket, onMoveToSafeSlot } = props;
   const wind = `${plan.windDeg}° ${compassLabel(plan.windDeg)}`;
   const frame = "flex min-h-[52px] flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b px-4 py-2";
 
@@ -60,7 +69,7 @@ export function StatusStrip(props: StatusStripProps) {
     <div role="status" className={`${frame} border-[#6b2226] bg-[#2a1013]`}>
       <div>
         <p className="font-semibold text-[#ff8080]">
-          {RULE_LABEL[clash.rule_id] ?? clash.description}
+          {clashHeading(unit, clash)}
           {clashes.length > 1 && `, and ${clashes.length - 1} more`}
         </p>
         <p className="num mt-0.5 text-[11.5px]">

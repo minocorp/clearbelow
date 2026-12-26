@@ -97,12 +97,12 @@ export function TopBar({ latencyMs, failed, onAudit, printHref, ...props }: TopB
       <div className="flex shrink-0 items-center gap-2 px-3">
         <BackendStatus latencyMs={latencyMs} failed={failed} />
         <button type="button" className="btn ml-1 hidden sm:inline-flex" onClick={onAudit}>Audit CSV</button>
-        <Link className="btn hidden sm:inline-flex" href={printHref} title="Print the shift handover card">Print</Link>
+        <Link className="btn hidden sm:inline-flex" href={printHref} prefetch={false} title="Print the shift handover card">Print</Link>
         <Account {...props} />
       </div>
       <div className="order-last grid w-full grid-cols-2 gap-2 border-t border-rule p-2 sm:hidden">
         <button type="button" className="btn" onClick={onAudit}>Audit CSV</button>
-        <Link className="btn" href={printHref}>Print</Link>
+        <Link className="btn" href={printHref} prefetch={false}>Print</Link>
       </div>
     </header>
   );

@@ -26,6 +26,8 @@ export function Sheet({ title, placement, compact, onClose, children }: SheetPro
   return (
     <dialog
       ref={dialog}
+      role="dialog"
+      aria-modal="true"
       aria-label={title}
       onCancel={onClose}
       onClick={(e) => e.target === dialog.current && onClose()}

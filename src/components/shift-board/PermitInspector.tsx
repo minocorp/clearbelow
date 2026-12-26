@@ -227,7 +227,7 @@ export function PermitInspector({ unit, permit, open, onOpenChange, tab, onTab, 
       aria-label="Database record"
       className={
         open
-          ? `flex flex-1 basis-0 flex-col border-t border-rule max-lg:basis-auto ${unit.is_public ? "min-h-[244px]" : "min-h-[296px]"}`
+          ? `flex flex-1 basis-0 flex-col border-t border-rule max-lg:basis-auto ${unit.is_public ? "min-h-[280px]" : "min-h-[320px]"}`
           : "shrink-0 border-t border-rule"
       }
     >
