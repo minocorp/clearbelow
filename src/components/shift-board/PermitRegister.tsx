@@ -34,7 +34,7 @@ function PermitItem({ permit, selected, onSelect }: { permit: PermitVisual; sele
         className={`grid w-full grid-cols-[4px_1fr] text-left transition-colors ${selected ? "bg-[#1a202b]" : "hover:bg-row/60"}`}
       >
         <span style={{ background: selected ? STATUS_COLOR[permit.status] : STATUS_COLOR[permit.status], opacity: selected ? 1 : 0.72 }} />
-        <span className="block py-1.5 pr-3 pl-2.5">
+        <span className="block py-2 pr-3 pl-2.5">
           <span className="flex items-center justify-between text-[12px]">
             <span className={`num font-medium ${suspended ? "text-muted line-through" : selected ? "text-ink" : ""}`}>{permit.ptwCode}</span>
             <span
@@ -45,7 +45,7 @@ function PermitItem({ permit, selected, onSelect }: { permit: PermitVisual; sele
             </span>
           </span>
           <span className={`mt-0.5 block truncate text-[12.5px] ${suspended ? "text-muted" : ""}`} title={permit.title}>{permit.title}</span>
-          <span className="mt-0.5 grid grid-cols-[52px_88px_1fr] text-[11px] text-muted">
+          <span className="mt-1 grid grid-cols-[52px_88px_1fr] text-[11px] text-muted">
             <span className="num">Deck {permit.deckIndex}</span>
             <span className="num">{formatHour(permit.startHour)}–{formatHour(permit.endHour)}</span>
             <span className="truncate text-right">{permit.contractor}</span>
@@ -83,6 +83,8 @@ interface PermitRegisterProps {
   sectors: WindRoseSector[];
   selectedId: string | null;
   onSelect: (id: string) => void;
+  inspectorOpen: boolean;
+  onInspectorOpen: (open: boolean) => void;
   tab: InspectorTab;
   onTab: (tab: InspectorTab) => void;
   cloning: boolean;
@@ -94,7 +96,10 @@ interface PermitRegisterProps {
 }
 
 export function PermitRegister(props: PermitRegisterProps) {
-  const { unit, permits, clashCount, sectors, selectedId, onSelect, tab, onTab, onDeleteUnit, onChanged, problem } = props;
+  const {
+    unit, permits, clashCount, sectors, selectedId, onSelect,
+    inspectorOpen, onInspectorOpen, tab, onTab, onDeleteUnit, onChanged, problem,
+  } = props;
   const safeSectors = sectors.filter((s) => s.clash_count === 0).length;
   const [deleting, setDeleting] = useState(false);
   const list = useRef<HTMLUListElement>(null);
@@ -124,7 +129,7 @@ export function PermitRegister(props: PermitRegisterProps) {
         <UnitActions {...props} />
       </header>
       {problem && <p role="alert" className="shrink-0 border-b border-[#6b2226] bg-[#2a1013] px-4 py-2 text-[12px]">{problem}</p>}
-      <ul ref={list} className="min-h-[72px] overflow-y-auto">
+      <ul ref={list} className={`min-h-[72px] overflow-y-auto ${inspectorOpen ? "" : "flex-1"}`}>
         {permits.map((permit) => (
           <PermitItem key={permit.id} permit={permit} selected={permit.id === selectedId} onSelect={onSelect} />
         ))}
@@ -132,6 +137,8 @@ export function PermitRegister(props: PermitRegisterProps) {
       <PermitInspector
         unit={unit}
         permit={permits.find((p) => p.id === selectedId) ?? null}
+        open={inspectorOpen}
+        onOpenChange={onInspectorOpen}
         tab={tab}
         onTab={onTab}
         onChanged={onChanged}

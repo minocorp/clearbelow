@@ -44,6 +44,7 @@ export function ShiftBoard() {
   const board = useShiftPlan();
   const { units, unit, permits, plan, change, hour, setHour, openUnit, reloadUnits, refresh, failed, retry, check, sectors } = board;
   const [pickedId, setPickedId] = useState<string | null>(null);
+  const [inspectorOpen, setInspectorOpen] = useState(false);
   const [tab, setTab] = useState<InspectorTab>("tuple");
   const [showGistBuffer, setShowGistBuffer] = useState(true);
   const [auditing, setAuditing] = useState(false);
@@ -89,7 +90,13 @@ export function ShiftBoard() {
   const open = async (next: PlantUnit) => {
     setPickedId(null);
     setProblem(null);
+    if (next.is_public) setInspectorOpen(false);
     await openUnit(next);
+  };
+
+  const selectPermit = (id: string) => {
+    setPickedId(id);
+    if (unit && !unit.is_public) setInspectorOpen(true);
   };
 
   const clone = async (source: PlantUnit) => {
@@ -142,6 +149,8 @@ export function ShiftBoard() {
     try {
       const { suspendedPermitIds, auditHash } = await commitWindShift(unit.id, plan.windDeg);
       if (suspendedPermitIds.length > 0) setPickedId(suspendedPermitIds[0]);
+      setTab("audit");
+      setInspectorOpen(true);
       return {
         stoppedCodes: permits.filter((p) => suspendedPermitIds.includes(p.id)).map((p) => p.ptw_code),
         auditHash,
@@ -181,7 +190,9 @@ export function ShiftBoard() {
               clashCount={failed ? null : (clashes?.length ?? null)}
               sectors={sectors}
               selectedId={selectedId}
-              onSelect={setPickedId}
+              onSelect={selectPermit}
+              inspectorOpen={inspectorOpen}
+              onInspectorOpen={setInspectorOpen}
               tab={tab}
               onTab={setTab}
               cloning={cloning}
@@ -277,6 +288,7 @@ export function ShiftBoard() {
             setIssuing(false);
             setPickedId(permit.id);
             setTab("audit");
+            setInspectorOpen(true);
             void refresh();
           }}
           onClose={() => setIssuing(false)}
