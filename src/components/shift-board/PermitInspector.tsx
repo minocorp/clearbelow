@@ -1,3 +1,4 @@
+import { ChevronDown, ChevronUp } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { Switch } from "@/components/Switch";
@@ -205,44 +206,76 @@ function PermitControls({ unit, permit, onChanged }: { unit: PlantUnit; permit: 
 interface PermitInspectorProps {
   unit: PlantUnit;
   permit: PermitVisual | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   tab: InspectorTab;
   onTab: (tab: InspectorTab) => void;
   onChanged: () => Promise<void>;
 }
 
-export function PermitInspector({ unit, permit, tab, onTab, onChanged }: PermitInspectorProps) {
+export function PermitInspector({ unit, permit, open, onOpenChange, tab, onTab, onChanged }: PermitInspectorProps) {
+  const selectTab = (id: InspectorTab) => {
+    if (open && tab === id) {
+      onOpenChange(false);
+    } else {
+      onTab(id);
+      onOpenChange(true);
+    }
+  };
   return (
     <section
       aria-label="Database record"
-      className={`flex flex-1 basis-0 flex-col border-t border-rule max-lg:basis-auto ${unit.is_public ? "min-h-[244px]" : "min-h-[296px]"}`}
+      className={
+        open
+          ? `flex flex-1 basis-0 flex-col border-t border-rule max-lg:basis-auto ${unit.is_public ? "min-h-[244px]" : "min-h-[296px]"}`
+          : "shrink-0 border-t border-rule"
+      }
     >
-      <div role="tablist" className="grid shrink-0 grid-cols-2 border-b border-rule">
-        {TABS.map(({ id, label }) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={tab === id}
-            onClick={() => onTab(id)}
-            className={`h-9 border-b-2 text-[12px] ${tab === id ? "border-b-ink bg-row font-medium" : "border-b-transparent text-muted hover:text-ink"}`}
-          >
-            {label}
-          </button>
-        ))}
+      <div className={`flex shrink-0 items-stretch ${open ? "border-b border-rule" : ""}`}>
+        <div role="tablist" className="grid flex-1 grid-cols-2">
+          {TABS.map(({ id, label }) => {
+            const active = open && tab === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => selectTab(id)}
+                className={`h-9 border-b-2 text-[12px] ${active ? "border-b-ink bg-row font-medium text-ink" : "border-b-transparent text-muted hover:text-ink"}`}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-label={open ? "Collapse database inspector" : "Expand database inspector"}
+          onClick={() => onOpenChange(!open)}
+          className="grid w-9 shrink-0 place-items-center border-l border-rule text-muted hover:bg-row/60 hover:text-ink"
+        >
+          {open ? <ChevronDown className="size-3.5" aria-hidden="true" /> : <ChevronUp className="size-3.5" aria-hidden="true" />}
+        </button>
       </div>
-      <div role="tabpanel" className="min-h-0 flex-1 overflow-y-auto">
-        {!backendConfigured ? (
-          <Note>These rows live in PostgreSQL. This offline preview has no backend.</Note>
-        ) : tab === "audit" ? (
-          <AuditChain unit={unit} />
-        ) : permit ? (
-          <Tuple unit={unit} permit={permit} />
-        ) : (
-          <Note>No permits on this shift.</Note>
-        )}
-      </div>
-      {tab === "tuple" && permit && !unit.is_public && (
-        <PermitControls key={permit.id} unit={unit} permit={permit} onChanged={onChanged} />
+      {open && (
+        <>
+          <div role="tabpanel" className="min-h-0 flex-1 overflow-y-auto">
+            {!backendConfigured ? (
+              <Note>These rows live in PostgreSQL. This offline preview has no backend.</Note>
+            ) : tab === "audit" ? (
+              <AuditChain unit={unit} />
+            ) : permit ? (
+              <Tuple unit={unit} permit={permit} />
+            ) : (
+              <Note>No permits on this shift.</Note>
+            )}
+          </div>
+          {tab === "tuple" && permit && !unit.is_public && (
+            <PermitControls key={permit.id} unit={unit} permit={permit} onChanged={onChanged} />
+          )}
+        </>
       )}
     </section>
   );

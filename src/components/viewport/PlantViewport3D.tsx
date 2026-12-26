@@ -65,6 +65,12 @@ function permitLabel(unit: PlantSize, permit: PermitVisual, selected: boolean, o
   };
 }
 
+function isFocalPermit(permit: PermitVisual, live: boolean, selected: boolean): boolean {
+  if (selected) return true;
+  if (permit.status === "CLASH" || permit.status === "AUTO_SUSPENDED" || permit.status === "SHIELDED") return true;
+  return live && permit.hazardType !== "COLD_WORK" && permit.hazardType !== "SCAFFOLD";
+}
+
 function Lighting() {
   return (
     <>
@@ -142,7 +148,7 @@ export function PlantViewport3D(props: PlantViewport3DProps) {
       ...liveClashes.map((c) => clashLabel(unit, c)),
       ...(showDeckLabels ? unit.deckHeightsM.map((z, i) => deckLabel(unit, z, i)) : []),
       ...permits
-        .filter((p) => live.has(p.id) || p.id === selectedPermitId)
+        .filter((p) => isFocalPermit(p, live.has(p.id), p.id === selectedPermitId))
         .map((p) => permitLabel(unit, p, p.id === selectedPermitId, onSelectPermit)),
     ],
     [unit, liveClashes, showDeckLabels, permits, live, selectedPermitId, onSelectPermit]
