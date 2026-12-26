@@ -86,7 +86,55 @@ async function main() {
     `Concurrent 2-Supervisor ACID race: 1 COMMITTED, 1 REJECTED with exact PG SQLSTATE ${loserErr?.code} (${loserErr?.message?.slice(0, 60)})`
   );
 
-  console.log("ALL CLEARBELOW RLS + 4D ACID VERIFICATIONS PASSED!");
+  // 7. Better Auth + RLS workspace isolation, wind-shift STOP WORK cascade & live 409 GiST block
+  const ts = Date.now();
+  const u1 = createClient(url, key);
+  const u2 = createClient(url, key);
+  const s1 = await u1.auth.signUp.email({ email: `verify-a-${ts}@clearbelow.test`, password: "Password1234!", name: "Verify A" });
+  const s2 = await u2.auth.signUp.email({ email: `verify-b-${ts}@clearbelow.test`, password: "Password1234!", name: "Verify B" });
+  assert(!s1.error && Boolean(s1.data?.user?.id) && !s2.error && Boolean(s2.data?.user?.id), "Better Auth sign-up creates two isolated users");
+
+  const { data: cloned, error: cloneErr } = await u1.rpc("clone_unit_to_workspace", {
+    p_source_unit_id: alk.id,
+    p_name: "Verify Workspace",
+  });
+  assert(!cloneErr && Boolean(cloned?.id) && cloned.template_slug === "alkylation-hot-work", `clone_unit_to_workspace copies unit (${cloned?.id})`);
+
+  const { data: bVisible } = await u2.from("units").select("id").eq("id", cloned.id);
+  assert((bVisible?.length ?? 0) === 0, "RLS isolates User A workspace from User B (0 rows)");
+
+  const { data: shiftData, error: shiftErr } = await u1.rpc("apply_wind_shift", {
+    p_unit_id: cloned.id,
+    p_new_wind_deg: 315,
+  });
+  const shiftRow = Array.isArray(shiftData) ? shiftData[0] : shiftData;
+  assert(!shiftErr && shiftRow?.suspended_permit_ids?.length === 1 && Boolean(shiftRow?.audit_hash), "apply_wind_shift suspends exposed IGNITION permit and advances SHA-256 chain");
+
+  const { error: clashInsErr } = await u1.from("permits").insert({
+    unit_id: cloned.id,
+    owner_id: s1.data.user.id,
+    ptw_code: "PTW-9991",
+    title: "Unsafe Overlap Test",
+    contractor: "QA",
+    hazard_type: "IGNITION",
+    deck_index: 3,
+    x_m: 22,
+    y_m: 18,
+    radius_m: 3,
+    z_bottom_m: 0,
+    z_top_m: 14.1,
+    plume_length_m: 0,
+    plume_half_w0_m: 1.2,
+    plume_half_w1_m: 1.2,
+    work_window: "[2027-01-10 13:00+00, 2027-01-10 15:00+00)",
+    status: "ACTIVE",
+  });
+  assert(Boolean(clashInsErr), `Authenticated clashing permit INSERT refused by PG17 GiST (${clashInsErr?.code})`);
+
+  const { error: delErr } = await u1.from("units").delete().eq("id", cloned.id);
+  assert(!delErr, "Authenticated owner DELETE cleans up cloned workspace");
+
+  console.log("ALL CLEARBELOW RLS + BETTER AUTH + 4D ACID VERIFICATIONS PASSED!");
 }
 
 main().catch((err) => {

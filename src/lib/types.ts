@@ -9,9 +9,38 @@ export type HazardType =
 
 export type PermitStatus = "DRAFT" | "ACTIVE" | "AUTO_SUSPENDED" | "COMPLETED";
 
+export interface AuthUser {
+  id: string;
+  email?: string;
+  name?: string;
+}
+
+export interface AuditEventRow {
+  id: number;
+  unit_id: string;
+  event_type: string;
+  payload: Record<string, unknown>;
+  prev_hash: string;
+  event_hash: string;
+  actor_id: string | null;
+  created_at: string;
+}
+
+export interface PermitTokenRow {
+  id: number;
+  rule_id: string;
+  is_symmetric: boolean;
+  role_side: "A" | "B" | "S";
+  cell_index: number;
+  xy_box: string;
+  z_envelope: string;
+  work_window: string;
+}
+
 export interface PlantUnit {
   id: string;
   slug: string | null;
+  template_slug?: string | null;
   name: string;
   subtitle: string;
   csb_citation: string;
@@ -23,6 +52,25 @@ export interface PlantUnit {
   wind_speed_kt: number;
   chain_head: string;
   is_public: boolean;
+  owner_id?: string | null;
+}
+
+export interface NewPermitInput {
+  ptw_code: string;
+  title: string;
+  contractor: string;
+  hazard_type: HazardType;
+  deck_index: number;
+  x_m: number;
+  y_m: number;
+  radius_m: number;
+  z_bottom_m: number;
+  z_top_m: number;
+  fire_blanket_z_m?: number | null;
+  plume_length_m: number;
+  plume_half_w0_m: number;
+  plume_half_w1_m: number;
+  work_window: string;
 }
 
 export interface PermitRow {
@@ -94,7 +142,9 @@ export interface PermitVisual {
   radius: number;
   zBottom: number;
   zTop: number;
+  /** Blanket in the plan on screen. `savedBlanketZ` is the one stored on the permit. */
   fireBlanketZ: number | null;
+  savedBlanketZ: number | null;
   plumeLength: number;
   plumeW0: number;
   plumeW1: number;
@@ -119,7 +169,7 @@ export interface ClashVisual {
 }
 
 export interface PlantViewport3DProps {
-  unit: { widthM: number; depthM: number; deckHeightsM: number[] };
+  unit: { widthM: number; depthM: number; deckHeightsM: number[]; variant?: string | null };
   windDeg: number;
   windSpeedKt: number;
   currentHour: number;
@@ -128,6 +178,7 @@ export interface PlantViewport3DProps {
   selectedPermitId: string | null;
   onSelectPermit: (id: string) => void;
   showGistBuffer: boolean;
+  onShowGistBuffer: (show: boolean) => void;
 }
 
 export interface RaceAttemptResult {

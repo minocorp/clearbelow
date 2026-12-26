@@ -1,11 +1,11 @@
 import * as amplify from "./amplify";
 import { buildHazardBoxes, computeImpactPoint, parseWorkWindowHours } from "./geometry";
 import * as offline from "./offline";
-import type { ClashResult, ClashVisual, PermitRow, PermitVisual, PlantUnit, SafeSlot } from "./types";
+import type { ClashResult, ClashVisual, HazardType, PermitRow, PermitVisual, PlantUnit, SafeSlot } from "./types";
 
 const source = amplify.backendConfigured ? amplify : offline;
 
-export const { fetchPublicUnits, fetchUnitPermits } = source;
+export const { fetchPublicUnits, fetchUnitPermits, fetchAuditEvents, fetchPermitTokens } = source;
 
 /** What the supervisor has changed on the board: wind, blanket and a moved hot-work window. */
 export interface ShiftPlan {
@@ -16,8 +16,15 @@ export interface ShiftPlan {
 
 export const BLANKET_DECK = 2;
 
+/** The hot work that mitigations act on. A permit on stop work counts only when no other hot work is active. */
 export function hotWorkPermit(permits: PermitRow[]): PermitRow | null {
-  return permits.find((p) => p.hazard_type === "IGNITION") ?? null;
+  const hotWork = permits.filter((p) => p.hazard_type === "IGNITION");
+  return hotWork.find((p) => p.status === "ACTIVE") ?? hotWork[0] ?? null;
+}
+
+/** A blanket only shields hot work done above the deck it hangs on. */
+export function canHoldBlanket(unit: PlantUnit, hazard: HazardType, zTop: number): boolean {
+  return hazard === "IGNITION" && zTop > unit.deck_heights_m[BLANKET_DECK];
 }
 
 function overrides(unit: PlantUnit, permits: PermitRow[], plan: ShiftPlan) {
@@ -80,7 +87,9 @@ export function toPermitVisuals(
   const hotWork = hotWorkPermit(permits);
   const clashing = new Set(clashes.flatMap((c) => [c.permit_a_id, c.permit_b_id]));
   return permits.map((p) => {
-    const shielded = plan.blanket && p.id === hotWork?.id;
+    const shielded =
+      p.status !== "AUTO_SUSPENDED" &&
+      ((plan.blanket && p.id === hotWork?.id) || p.fire_blanket_z_m !== null);
     const moved = p.id === hotWork?.id ? plan.movedWindow : null;
     return {
       id: p.id,
@@ -95,6 +104,7 @@ export function toPermitVisuals(
       zBottom: p.z_bottom_m,
       zTop: p.z_top_m,
       fireBlanketZ: shielded ? unit.deck_heights_m[BLANKET_DECK] : p.fire_blanket_z_m,
+      savedBlanketZ: p.fire_blanket_z_m,
       plumeLength: p.plume_length_m,
       plumeW0: p.plume_half_w0_m,
       plumeW1: p.plume_half_w1_m,

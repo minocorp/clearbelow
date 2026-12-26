@@ -1,15 +1,14 @@
-import { formatHour } from "@/lib/geometry";
+import { formatHour, SHIFT_END, SHIFT_START } from "@/lib/geometry";
 import { HAZARD_COLOR } from "@/lib/hazards";
 import { overlapHours, slotHours } from "@/lib/plan";
 import type { ClashResult, PermitVisual, SafeSlot } from "@/lib/types";
 
-const SHIFT_START = 6;
-const SHIFT_END = 19;
 const TICKS = [6, 8, 10, 12, 14, 16, 18];
 
 const percent = (hour: number) => ((hour - SHIFT_START) / (SHIFT_END - SHIFT_START)) * 100;
 const span = (start: number, end: number) => ({ left: `${percent(start)}%`, width: `${percent(end) - percent(start)}%` });
 
+const STOP_HATCH = "repeating-linear-gradient(45deg, rgb(139 149 165 / 0.4) 0 2px, transparent 2px 5px)";
 const SAFE_HATCH = "repeating-linear-gradient(135deg, rgb(16 185 129 / 0.55) 0 2px, transparent 2px 6px)";
 
 interface ShiftTimelineProps {
@@ -47,13 +46,15 @@ export function ShiftTimeline({ permits, clashes, slots, hotWorkId, selectedId, 
           value={hour}
           onChange={(e) => onHour(Number(e.target.value))}
         />
-        <ul className="col-span-2 grid grid-cols-subgrid">
+        <ul className="col-span-2 grid max-h-[133px] grid-cols-subgrid overflow-y-auto [scrollbar-width:none]">
           {permits.map((permit) => (
             <li key={permit.id} className="col-span-2 grid grid-cols-subgrid">
               <button
                 type="button"
                 onClick={() => onSelect(permit.id)}
-                className={`num h-3.5 text-left text-[10px] leading-none ${permit.id === selectedId ? "text-ink" : "text-muted hover:text-ink"}`}
+                className={`num h-3.5 text-left text-[10px] leading-none ${permit.id === selectedId ? "text-ink" : "text-muted hover:text-ink"} ${
+                  permit.status === "AUTO_SUSPENDED" ? "line-through" : ""
+                }`}
               >
                 {permit.ptwCode}
               </button>
@@ -65,14 +66,23 @@ export function ShiftTimeline({ permits, clashes, slots, hotWorkId, selectedId, 
                       <span key={slot.slot_start} className="absolute inset-y-0" style={{ ...span(startHour, endHour), background: SAFE_HATCH }} />
                     );
                   })}
-                <span
-                  className="absolute inset-y-[3px]"
-                  style={{
-                    ...span(permit.startHour, permit.endHour),
-                    background: HAZARD_COLOR[permit.hazardType],
-                    opacity: permit.id === selectedId ? 1 : 0.75,
-                  }}
-                />
+                {permit.status === "AUTO_SUSPENDED" ? (
+                  <span
+                    className="absolute inset-y-px flex items-center justify-end border border-[#8a3036]"
+                    style={{ ...span(permit.startHour, permit.endHour), backgroundImage: STOP_HATCH }}
+                  >
+                    <span className="h-full bg-[#5c1d22] px-1 text-[9px] leading-[10px] font-medium text-[#ffb4b4]">Stop</span>
+                  </span>
+                ) : (
+                  <span
+                    className="absolute inset-y-[3px]"
+                    style={{
+                      ...span(permit.startHour, permit.endHour),
+                      background: HAZARD_COLOR[permit.hazardType],
+                      opacity: permit.id === selectedId ? 1 : 0.75,
+                    }}
+                  />
+                )}
                 {clashes
                   .filter((c) => c.permit_a_id === permit.id || c.permit_b_id === permit.id)
                   .map((c) => {

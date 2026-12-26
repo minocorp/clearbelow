@@ -146,6 +146,15 @@ function ExclusionPerimeter({ permit, selected }: { permit: PermitVisual; select
   );
 }
 
+function StopMark({ radius, z }: { radius: number; z: number }) {
+  return [Math.PI / 4, -Math.PI / 4].map((angle) => (
+    <mesh key={angle} position={[0, z, 0]} rotation-y={angle} renderOrder={7}>
+      <boxGeometry args={[radius * 1.86, 0.04, 0.24]} />
+      <meshBasicMaterial color="#ef4444" transparent opacity={0.8} />
+    </mesh>
+  ));
+}
+
 function hazardBody({ permit, unit, selected, windDeg, windSpeedKt }: PermitHazardProps): ReactNode {
   const deckZ = unit.deckHeightsM[permit.deckIndex];
   switch (permit.hazardType) {
@@ -188,7 +197,9 @@ function hazardBody({ permit, unit, selected, windDeg, windSpeedKt }: PermitHaza
 
 export function PermitHazard(props: PermitHazardProps) {
   const { unit, permit, live, selected, showGistBuffer, onSelect } = props;
-  const color = HAZARD_COLOR[permit.hazardType];
+  const stopped = permit.status === "AUTO_SUSPENDED";
+  const working = live && !stopped;
+  const color = stopped ? "#7f3b40" : HAZARD_COLOR[permit.hazardType];
   const deckZ = unit.deckHeightsM[permit.deckIndex];
   const select = (event: ThreeEvent<MouseEvent>) => {
     if (event.delta > 4) return;
@@ -207,10 +218,11 @@ export function PermitHazard(props: PermitHazardProps) {
           <circleGeometry args={[permit.radius, 40]} />
           <meshBasicMaterial color={color} transparent opacity={selected ? 0.2 : 0.06} depthWrite={false} side={THREE.DoubleSide} />
         </mesh>
-        {live && hazardBody(props)}
+        {working && hazardBody(props)}
+        {live && stopped && <StopMark radius={permit.radius} z={deckZ + 0.16} />}
         {permit.fireBlanketZ !== null && <FireBlanket radius={permit.radius} z={permit.fireBlanketZ} />}
       </group>
-      {showGistBuffer && hasExclusionBuffer(permit.hazardType) && (live || selected) && (
+      {showGistBuffer && !stopped && hasExclusionBuffer(permit.hazardType) && (live || selected) && (
         <GistBuffer unit={unit} permit={permit} selected={selected} />
       )}
     </group>
