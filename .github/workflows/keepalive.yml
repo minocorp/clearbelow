@@ -1,0 +1,28 @@
+name: Keep Amplify Basic Backend Warm
+
+on:
+  schedule:
+    # Basic plan pauses idle backends after 7 days; a lightweight read every 3 days keeps it warm (<0.5% BCU budget).
+    - cron: "0 3 */3 * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Amplify Gen 3 Data API (read-only)
+        env:
+          AMPLIFY_BACKEND_URL: ${{ vars.AMPLIFY_BACKEND_URL }}
+          AMPLIFY_BACKEND_PUBLISHABLE_KEY: ${{ vars.AMPLIFY_BACKEND_PUBLISHABLE_KEY }}
+        run: |
+          if [ -z "$AMPLIFY_BACKEND_URL" ] || [ -z "$AMPLIFY_BACKEND_PUBLISHABLE_KEY" ]; then
+            echo "Skipping keepalive: AMPLIFY_BACKEND_URL or AMPLIFY_BACKEND_PUBLISHABLE_KEY repository variable is not set."
+            exit 0
+          fi
+          code=$(curl -sS -o /dev/null -w "%{http_code}" \
+            -H "apikey: $AMPLIFY_BACKEND_PUBLISHABLE_KEY" \
+            "$AMPLIFY_BACKEND_URL/rest/hazard_rules?select=id&limit=1")
+          echo "Keepalive GET /rest/hazard_rules -> HTTP $code"
+          test "$code" -eq 200

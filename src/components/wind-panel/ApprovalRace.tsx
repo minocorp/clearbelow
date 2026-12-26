@@ -61,11 +61,10 @@ function Attempt({ supervisor, attempt }: { supervisor: (typeof SUPERVISORS)[num
   );
 }
 
-export function ApprovalRace({ onRun }: { onRun: () => void }) {
+export function ApprovalRace() {
   const [race, setRace] = useState<Race | null>(null);
 
   const run = async () => {
-    onRun();
     setRace({ state: "running" });
     const raceId = crypto.randomUUID();
     try {

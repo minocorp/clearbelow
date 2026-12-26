@@ -1,17 +1,16 @@
-import { buildHazardBoxes, parseWorkWindowHours } from "./geometry";
-import type { ClashResult, HazardType, PermitRow, PlantUnit, SafeSlot, WindRoseSector } from "./types";
+import { buildHazardBoxes, parseWorkWindowHours, SHIFT_DATE } from "./geometry";
+import type { AuditEventRow, ClashResult, HazardType, PermitRow, PermitTokenRow, PlantUnit, SafeSlot, WindRoseSector } from "./types";
 
 /**
  * Stand-in for amplify.ts when no backend is configured, so a static preview still renders.
  * Same function signatures, browser geometry instead of PostgreSQL.
  */
 
-const SHIFT_DATE = "2027-01-10";
-
 function unit(n: number, slug: string, name: string, subtitle: string, citation: string, wind: number, forecast: number, speed: number): PlantUnit {
   return {
     id: `11111111-1111-4111-8111-11111111110${n}`,
     slug,
+    template_slug: slug,
     name,
     subtitle,
     csb_citation: citation,
@@ -23,6 +22,7 @@ function unit(n: number, slug: string, name: string, subtitle: string, citation:
     wind_speed_kt: speed,
     chain_head: "",
     is_public: true,
+    owner_id: null,
   };
 }
 
@@ -162,6 +162,14 @@ export async function fetchPublicUnits(): Promise<PlantUnit[]> {
 
 export async function fetchUnitPermits(unitId: string): Promise<PermitRow[]> {
   return permitsOf(unitId);
+}
+
+export async function fetchAuditEvents(): Promise<AuditEventRow[]> {
+  return [];
+}
+
+export async function fetchPermitTokens(): Promise<PermitTokenRow[]> {
+  return [];
 }
 
 export async function simulateClashes(params: Overrides & { windDeg: number }) {

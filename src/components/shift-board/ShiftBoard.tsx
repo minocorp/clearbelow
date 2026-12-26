@@ -1,13 +1,24 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ApprovalRace } from "@/components/wind-panel/ApprovalRace";
 import { WindPanel } from "@/components/wind-panel/WindPanel";
-import { earliestWindow, hotWorkPermit, toClashVisuals, toPermitVisuals } from "@/lib/plan";
+import {
+  cloneUnitToWorkspace,
+  commitWindShift,
+  deleteWorkspaceUnit,
+  getAuthUser,
+  signOutUser,
+  updateWorkspacePermit,
+} from "@/lib/amplify";
+import { BLANKET_DECK, canHoldBlanket, earliestWindow, hotWorkPermit, toClashVisuals, toPermitVisuals } from "@/lib/plan";
+import type { AuthUser, PlantUnit } from "@/lib/types";
+import { AuthDialog } from "./AuthDialog";
 import { CsvAudit } from "./CsvAudit";
+import { IssuePermitSheet } from "./IssuePermitSheet";
+import type { InspectorTab } from "./PermitInspector";
 import { PermitRegister } from "./PermitRegister";
-import { type GuideStep, QuickGuide } from "./QuickGuide";
 import { ShiftTimeline } from "./ShiftTimeline";
 import { StatusStrip } from "./StatusStrip";
 import { TopBar } from "./TopBar";
@@ -18,22 +29,45 @@ const PlantViewport3D = dynamic(() => import("@/components/viewport/PlantViewpor
   loading: () => <p className="grid h-full place-items-center text-muted">Loading plant model</p>,
 });
 
+const NO_MITIGATIONS = { blanket: false, movedWindow: null };
+
+function copyName(source: PlantUnit, units: PlantUnit[]): string {
+  const taken = new Set(units.map((u) => u.name));
+  let name = `${source.name} (Workspace)`;
+  for (let n = 2; taken.has(name); n++) name = `${source.name} (Workspace ${n})`;
+  return name;
+}
+
+const reason = (error: unknown, fallback: string) => (error instanceof Error ? error.message : fallback);
+
 export function ShiftBoard() {
-  const { units, unit, permits, plan, change, hour, setHour, openUnit, failed, retry, check, sectors } = useShiftPlan();
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const board = useShiftPlan();
+  const { units, unit, permits, plan, change, hour, setHour, openUnit, reloadUnits, refresh, failed, retry, check, sectors } = board;
+  const [pickedId, setPickedId] = useState<string | null>(null);
+  const [tab, setTab] = useState<InspectorTab>("tuple");
   const [showGistBuffer, setShowGistBuffer] = useState(true);
   const [auditing, setAuditing] = useState(false);
-  const [done, setDone] = useState<ReadonlySet<GuideStep>>(new Set());
+  const [issuing, setIssuing] = useState(false);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [signingIn, setSigningIn] = useState<{ toClone: PlantUnit | null } | null>(null);
+  const [cloning, setCloning] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
 
-  const finish = useCallback((step: GuideStep) => setDone((steps) => new Set(steps).add(step)), []);
-  const setWind = useCallback((windDeg: number) => {
-    change({ windDeg });
-    finish("wind");
-  }, [change, finish]);
+  useEffect(() => {
+    getAuthUser().then(setUser, () => undefined);
+  }, []);
+
+  const setWind = useCallback((windDeg: number) => change({ windDeg }), [change]);
 
   const plant = useMemo(
-    () => unit && { widthM: unit.width_m, depthM: unit.depth_m, deckHeightsM: unit.deck_heights_m },
-    [unit]
+    () => unit && {
+      widthM: unit.width_m,
+      depthM: unit.depth_m,
+      deckHeightsM: unit.deck_heights_m,
+      variant: unit.template_slug ?? unit.slug,
+    },
+    // A unit's dimensions never change, and a re-read must not reset the camera.
+    [unit?.id]
   );
   const clashes = check?.clashes;
   const permitVisuals = useMemo(
@@ -41,22 +75,84 @@ export function ShiftBoard() {
     [unit, permits, plan, clashes]
   );
   const clashVisuals = useMemo(() => toClashVisuals(permits, clashes ?? []), [permits, clashes]);
+  const selectedId =
+    permitVisuals.find((p) => p.id === pickedId)?.id ?? clashVisuals[0]?.permitAId ?? permitVisuals[0]?.id ?? null;
 
   const hotWorkRow = hotWorkPermit(permits);
   const hotWork = permitVisuals.find((p) => p.id === hotWorkRow?.id) ?? null;
+  const canShield = Boolean(unit && hotWork && canHoldBlanket(unit, hotWork.hazardType, hotWork.zTop));
   const safeWindow = hotWorkRow && check ? earliestWindow(hotWorkRow, check.slots) : null;
 
-  const setBlanket = (blanket: boolean) => {
-    change({ blanket });
-    finish("mitigate");
+  const setBlanket = (blanket: boolean) => change({ blanket });
+  const setMoved = (on: boolean) => change({ movedWindow: on ? safeWindow : null });
+
+  const open = async (next: PlantUnit) => {
+    setPickedId(null);
+    setProblem(null);
+    await openUnit(next);
   };
-  const setMoved = (on: boolean) => {
-    change({ movedWindow: on ? safeWindow : null });
-    finish("mitigate");
+
+  const clone = async (source: PlantUnit) => {
+    setCloning(true);
+    setProblem(null);
+    try {
+      const copy = await cloneUnitToWorkspace(source.id, copyName(source, units));
+      await reloadUnits();
+      await open(copy);
+    } catch (error) {
+      setProblem(reason(error, "The unit was not cloned. Try again."));
+    }
+    setCloning(false);
+  };
+
+  const signedIn = async (next: AuthUser) => {
+    const source = signingIn?.toClone;
+    setUser(next);
+    setSigningIn(null);
+    await (source ? clone(source) : refresh());
+  };
+
+  const signOut = async () => {
+    await signOutUser().catch(() => undefined);
+    setUser(await getAuthUser().catch(() => null));
+    await refresh();
+  };
+
+  const deleteUnit = async () => {
+    if (!unit) return;
+    setProblem(null);
+    try {
+      await deleteWorkspaceUnit(unit.id);
+      await refresh();
+    } catch (error) {
+      setProblem(reason(error, "The workspace was not deleted. Try again."));
+    }
+  };
+
+  /** The database judges the stored permits, so mitigations on screen are saved before the wind moves. */
+  const commitWind = async () => {
+    if (!unit) throw new Error("No unit is open.");
+    if (hotWorkRow && (plan.blanket || plan.movedWindow)) {
+      const saved = await updateWorkspacePermit(unit.id, hotWorkRow.id, hotWorkRow.ptw_code, {
+        ...(plan.blanket && { fire_blanket_z_m: unit.deck_heights_m[BLANKET_DECK] }),
+        ...(plan.movedWindow && { work_window: plan.movedWindow }),
+      });
+      if (!saved.ok) throw new Error(`${hotWorkRow.ptw_code} was not updated, so the wind was not committed. ${saved.message}`);
+    }
+    try {
+      const { suspendedPermitIds, auditHash } = await commitWindShift(unit.id, plan.windDeg);
+      if (suspendedPermitIds.length > 0) setPickedId(suspendedPermitIds[0]);
+      return {
+        stoppedCodes: permits.filter((p) => suspendedPermitIds.includes(p.id)).map((p) => p.ptw_code),
+        auditHash,
+      };
+    } finally {
+      await refresh(NO_MITIGATIONS);
+    }
   };
 
   const printQuery = new URLSearchParams({
-    unit: unit?.slug ?? "",
+    unit: unit?.slug ?? unit?.id ?? "",
     wind: String(plan.windDeg),
     blanket: plan.blanket ? "1" : "0",
     ...(plan.movedWindow && { start: plan.movedWindow.slice(1).split(",")[0] }),
@@ -67,14 +163,14 @@ export function ShiftBoard() {
       <TopBar
         units={units}
         unitId={unit?.id ?? null}
-        onOpenUnit={(next) => {
-          setSelectedId(null);
-          void openUnit(next);
-        }}
+        onOpenUnit={open}
         latencyMs={check?.latencyMs ?? null}
         failed={failed}
         onAudit={() => setAuditing(true)}
         printHref={`/print?${printQuery}`}
+        user={user}
+        onSignIn={() => setSigningIn({ toClone: null })}
+        onSignOut={signOut}
       />
       <main className="grid flex-1 divide-rule max-lg:divide-y lg:min-h-0 lg:grid-cols-[300px_minmax(0,1fr)_308px] lg:divide-x">
         <div className="contents max-lg:[&>*]:order-3">
@@ -85,7 +181,15 @@ export function ShiftBoard() {
               clashCount={failed ? null : (clashes?.length ?? null)}
               sectors={sectors}
               selectedId={selectedId}
-              onSelect={setSelectedId}
+              onSelect={setPickedId}
+              tab={tab}
+              onTab={setTab}
+              cloning={cloning}
+              onClone={() => (user ? clone(unit) : setSigningIn({ toClone: unit }))}
+              onIssue={() => setIssuing(true)}
+              onDeleteUnit={deleteUnit}
+              onChanged={refresh}
+              problem={problem}
             />
           ) : (
             <div className="bg-rail" />
@@ -96,6 +200,8 @@ export function ShiftBoard() {
             clashes={clashes ?? null}
             plan={check?.plan ?? plan}
             hotWork={hotWork}
+            stoppedCodes={permitVisuals.filter((p) => p.status === "AUTO_SUSPENDED").map((p) => p.ptwCode)}
+            canShield={canShield}
             failed={failed}
             onRetry={retry}
             canMove={safeWindow !== null}
@@ -112,17 +218,11 @@ export function ShiftBoard() {
                 permits={permitVisuals}
                 clashes={clashVisuals}
                 selectedPermitId={selectedId}
-                onSelectPermit={setSelectedId}
+                onSelectPermit={setPickedId}
                 showGistBuffer={showGistBuffer}
+                onShowGistBuffer={setShowGistBuffer}
               />
             )}
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 lg:pointer-events-none lg:relative lg:-mt-12 lg:h-12 lg:[&>*]:pointer-events-auto">
-            <label className="flex items-center gap-2 text-[12px] text-muted hover:text-ink">
-              <input type="checkbox" className="accent-ink" checked={showGistBuffer} onChange={(e) => setShowGistBuffer(e.target.checked)} />
-              Show PG17 8-cell buffer
-            </label>
-            <QuickGuide done={done} />
           </div>
           <ShiftTimeline
             permits={permitVisuals}
@@ -130,7 +230,7 @@ export function ShiftBoard() {
             slots={check?.slots ?? []}
             hotWorkId={hotWork?.id ?? null}
             selectedId={selectedId}
-            onSelect={setSelectedId}
+            onSelect={setPickedId}
             hour={hour}
             onHour={setHour}
           />
@@ -142,12 +242,15 @@ export function ShiftBoard() {
               plan={plan}
               sectors={sectors}
               hotWork={hotWork}
+              canShield={canShield}
+              clashCount={clashes?.length ?? 0}
               safeWindow={safeWindow}
               onWind={setWind}
               onBlanket={setBlanket}
               onMove={setMoved}
+              onCommit={commitWind}
             >
-              <ApprovalRace onRun={() => finish("race")} />
+              <ApprovalRace />
             </WindPanel>
           ) : (
             <div className="bg-rail" />
@@ -155,6 +258,30 @@ export function ShiftBoard() {
         </div>
       </main>
       {auditing && <CsvAudit windDeg={plan.windDeg} onClose={() => setAuditing(false)} />}
+      {signingIn && (
+        <AuthDialog
+          purpose={
+            signingIn.toClone
+              ? `${signingIn.toClone.name} is copied into your private workspace as soon as you sign in.`
+              : "Your workspace holds private copies of these units that only your account can read or change."
+          }
+          onSignedIn={signedIn}
+          onClose={() => setSigningIn(null)}
+        />
+      )}
+      {issuing && unit && (
+        <IssuePermitSheet
+          unit={unit}
+          permits={permits}
+          onIssued={(permit) => {
+            setIssuing(false);
+            setPickedId(permit.id);
+            setTab("audit");
+            void refresh();
+          }}
+          onClose={() => setIssuing(false)}
+        />
+      )}
     </div>
   );
 }

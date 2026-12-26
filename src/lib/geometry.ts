@@ -1,5 +1,9 @@
 import type { HazardBox2D, PermitRow } from "./types";
 
+export const SHIFT_DATE = "2027-01-10";
+export const SHIFT_START = 6;
+export const SHIFT_END = 19;
+
 /**
  * Exact 1:1 mirror of PostgreSQL public.build_hazard_boxes() so the 3D viewport
  * renders the exact PG17 GiST exclusion buffer cells with 0% UI-vs-DB desync.

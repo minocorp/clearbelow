@@ -51,19 +51,22 @@ export function useShiftPlan() {
   const [attempt, setAttempt] = useState(0);
   const requestedUnit = useRef<PlantUnit | null>(null);
 
-  const openUnit = useCallback(async (next: PlantUnit) => {
+  /** Opens a unit at its forecast wind, or keeps `kept` when the same unit is being re-read. */
+  const openUnit = useCallback(async (next: PlantUnit, kept?: ShiftPlan) => {
     requestedUnit.current = next;
     try {
       const rows = await fetchUnitPermits(next.id);
-      const forecast = { windDeg: next.forecast_wind_deg, blanket: false, movedWindow: null };
-      const first = await checkPlan(next, rows, forecast);
+      const opening = kept ?? { windDeg: next.forecast_wind_deg, blanket: false, movedWindow: null };
+      const first = await checkPlan(next, rows, opening);
       if (requestedUnit.current !== next) return;
-      const overlap = first.clashes.length > 0 ? overlapHours(first.clashes[0]) : null;
       setUnit(next);
       setPermits(rows);
-      setPlan(forecast);
-      setCheck({ ...first, plan: forecast });
-      setHour(overlap ? (overlap.startHour + overlap.endHour) / 2 : NOON);
+      setPlan(opening);
+      setCheck({ ...first, plan: opening });
+      if (!kept) {
+        const overlap = first.clashes.length > 0 ? overlapHours(first.clashes[0]) : null;
+        setHour(overlap ? (overlap.startHour + overlap.endHour) / 2 : NOON);
+      }
       setFailed(false);
     } catch {
       if (requestedUnit.current === next) setFailed(true);
@@ -109,6 +112,25 @@ export function useShiftPlan() {
   useLatest(checkJob, onCheck, onFailure);
   useLatest(scanJob, setScan, onFailure);
 
+  const reloadUnits = useCallback(async () => {
+    const rows = await fetchPublicUnits();
+    setUnits(rows);
+    return rows;
+  }, []);
+
+  /** Re-reads the open unit after a write or a session change. Falls back to the first unit when it is gone. */
+  const refresh = useCallback(async (patch: Partial<ShiftPlan> = {}) => {
+    if (!unit) return;
+    try {
+      const rows = await reloadUnits();
+      if (requestedUnit.current?.id !== unit.id) return;
+      const current = rows.find((u) => u.id === unit.id);
+      await (current ? openUnit(current, { ...plan, ...patch }) : openUnit(rows[0]));
+    } catch {
+      setFailed(true);
+    }
+  }, [unit, plan, openUnit, reloadUnits]);
+
   const change = useCallback((patch: Partial<ShiftPlan>) => setPlan((current) => ({ ...current, ...patch })), []);
   const retry = useCallback(() => {
     const requested = requestedUnit.current;
@@ -125,6 +147,8 @@ export function useShiftPlan() {
     hour,
     setHour,
     openUnit,
+    reloadUnits,
+    refresh,
     failed,
     retry,
     check: unit && check?.unitId === unit.id ? check : null,

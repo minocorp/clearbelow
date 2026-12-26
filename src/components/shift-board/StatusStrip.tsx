@@ -7,6 +7,8 @@ interface StatusStripProps {
   clashes: ClashResult[] | null;
   plan: ShiftPlan;
   hotWork: PermitVisual | null;
+  stoppedCodes: string[];
+  canShield: boolean;
   failed: boolean;
   onRetry: () => void;
   canMove: boolean;
@@ -14,17 +16,19 @@ interface StatusStripProps {
   onMoveToSafeSlot: () => void;
 }
 
-function clearReason(plan: ShiftPlan, hotWork: PermitVisual | null): string {
+function clearReason(plan: ShiftPlan, hotWork: PermitVisual | null, stoppedCodes: string[]): string {
   const reasons = [];
-  if (hotWork && plan.blanket) reasons.push(`Fire blanket stops ${hotWork.ptwCode} sparks at ${hotWork.fireBlanketZ?.toFixed(1)} m.`);
+  if (stoppedCodes.length > 0) reasons.push(`${stoppedCodes.join(", ")} ${stoppedCodes.length === 1 ? "is" : "are"} on stop work.`);
+  if (hotWork?.status === "SHIELDED") reasons.push(`Fire blanket stops ${hotWork.ptwCode} sparks at ${hotWork.fireBlanketZ?.toFixed(1)} m.`);
   if (hotWork && plan.movedWindow) {
     reasons.push(`${hotWork.ptwCode} now runs ${formatHour(hotWork.startHour)}–${formatHour(hotWork.endHour)}.`);
   }
-  return reasons.join(" ") || "Wind carries the release away from hot work.";
+  if (reasons.length > 0) return reasons.join(" ");
+  return hotWork ? "Wind carries the release away from hot work." : "No active permits overlap.";
 }
 
 export function StatusStrip(props: StatusStripProps) {
-  const { clashes, plan, hotWork, failed, onRetry, canMove, onDeployBlanket, onMoveToSafeSlot } = props;
+  const { clashes, plan, hotWork, stoppedCodes, canShield, failed, onRetry, canMove, onDeployBlanket, onMoveToSafeSlot } = props;
   const wind = `${plan.windDeg}° ${compassLabel(plan.windDeg)}`;
   const frame = "flex min-h-[52px] flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b px-4 py-2";
 
@@ -42,7 +46,7 @@ export function StatusStrip(props: StatusStripProps) {
       <div role="status" className={`${frame} border-[#14503d] bg-[#0b1f19]`}>
         <p>
           <span className="font-semibold text-clear">Clear at <span className="num">{wind}</span></span>
-          <span className="ml-3">{clearReason(plan, hotWork)}</span>
+          <span className="ml-3">{clearReason(plan, hotWork, stoppedCodes)}</span>
         </p>
       </div>
     );
@@ -50,6 +54,7 @@ export function StatusStrip(props: StatusStripProps) {
 
   const [clash] = clashes;
   const { startHour, endHour } = overlapHours(clash);
+  const hotWorkClashes = clashes.some((c) => c.permit_a_id === hotWork?.id || c.permit_b_id === hotWork?.id);
   const pair = [clash.permit_a_code, clash.permit_b_code].sort().join(" and ");
   return (
     <div role="status" className={`${frame} border-[#6b2226] bg-[#2a1013]`}>
@@ -62,12 +67,16 @@ export function StatusStrip(props: StatusStripProps) {
           {pair}, {formatHour(startHour)}–{formatHour(endHour)}, {clash.z_overlap_min.toFixed(1)}–{clash.z_overlap_max.toFixed(1)} m
         </p>
       </div>
-      <div className="flex gap-2">
-        {!plan.blanket && <button type="button" className="btn" onClick={onDeployBlanket}>Deploy fire blanket</button>}
-        {!plan.movedWindow && (
-          <button type="button" className="btn" disabled={!canMove} onClick={onMoveToSafeSlot}>Move to safe slot</button>
-        )}
-      </div>
+      {hotWorkClashes && (
+        <div className="flex gap-2">
+          {canShield && hotWork?.fireBlanketZ === null && (
+            <button type="button" className="btn-primary" onClick={onDeployBlanket}>Deploy fire blanket</button>
+          )}
+          {!plan.movedWindow && (
+            <button type="button" className="btn" disabled={!canMove} onClick={onMoveToSafeSlot}>Move to safe slot</button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

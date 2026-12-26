@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
+import { Switch } from "@/components/Switch";
 import { compassLabel, formatHour, parseWorkWindowHours } from "@/lib/geometry";
 import { BLANKET_DECK, type ShiftPlan } from "@/lib/plan";
 import type { PermitVisual, PlantUnit, WindRoseSector } from "@/lib/types";
+import { CommitWind, type WindReceipt } from "./CommitWind";
 import { WindRose } from "./WindRose";
 
 interface WindPanelProps {
@@ -9,32 +11,14 @@ interface WindPanelProps {
   plan: ShiftPlan;
   sectors: WindRoseSector[];
   hotWork: PermitVisual | null;
+  canShield: boolean;
+  clashCount: number;
   safeWindow: string | null;
   onWind: (deg: number) => void;
   onBlanket: (on: boolean) => void;
   onMove: (on: boolean) => void;
+  onCommit: () => Promise<WindReceipt>;
   children: ReactNode;
-}
-
-function Switch({ label, detail, on, disabled, onChange }: { label: string; detail: string; on: boolean; disabled?: boolean; onChange: (on: boolean) => void }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      disabled={disabled}
-      onClick={() => onChange(!on)}
-      className="flex w-full items-center justify-between gap-3 border-t border-rule px-4 py-2.5 text-left hover:bg-row disabled:opacity-50"
-    >
-      <span>
-        <span className="block font-medium">{label}</span>
-        <span className="num mt-0.5 block text-[11px] text-muted">{detail}</span>
-      </span>
-      <span className={`flex h-5 w-9 shrink-0 rounded-[3px] border p-0.5 ${on ? "justify-end border-clear bg-clear/25" : "border-[#465063] bg-canvas"}`}>
-        <span className={`w-3.5 rounded-[1px] ${on ? "bg-clear" : "bg-muted"}`} />
-      </span>
-    </button>
-  );
 }
 
 function windowText(range: string): string {
@@ -42,11 +26,19 @@ function windowText(range: string): string {
   return `${formatHour(startHour)}–${formatHour(endHour)}`;
 }
 
-export function WindPanel({ unit, plan, sectors, hotWork, safeWindow, onWind, onBlanket, onMove, children }: WindPanelProps) {
+function blanketDetail(unit: PlantUnit, hotWork: PermitVisual): string {
+  if (hotWork.status === "AUTO_SUSPENDED") return `${hotWork.ptwCode} is on stop work`;
+  if (hotWork.savedBlanketZ !== null) return `Saved on ${hotWork.ptwCode}`;
+  return `Stops ${hotWork.ptwCode} sparks at ${unit.deck_heights_m[BLANKET_DECK].toFixed(1)} m`;
+}
+
+export function WindPanel(props: WindPanelProps) {
+  const { unit, plan, sectors, hotWork, canShield, clashCount, safeWindow, onWind, onBlanket, onMove, onCommit, children } = props;
   const presets = [
-    { label: "Morning wind", deg: unit.wind_deg },
+    { label: unit.is_public ? "Morning wind" : "Committed", deg: unit.wind_deg },
     { label: "Forecast shift", deg: unit.forecast_wind_deg },
   ];
+  const stopped = hotWork?.status === "AUTO_SUSPENDED";
   const targetWindow = plan.movedWindow ?? safeWindow;
   return (
     <aside aria-label="Wind and mitigations" className="min-h-0 overflow-y-auto bg-rail">
@@ -84,21 +76,27 @@ export function WindPanel({ unit, plan, sectors, hotWork, safeWindow, onWind, on
           value={plan.windDeg}
           onChange={(e) => onWind(Number(e.target.value))}
         />
+        {!unit.is_public && (
+          <CommitWind key={unit.id} unit={unit} plan={plan} hotWork={hotWork} clashCount={clashCount} onCommit={onCommit} />
+        )}
       </section>
       {hotWork && (
         <section className="border-t border-rule pt-3">
           <h2 className="px-4 pb-2.5 text-[13px] font-semibold">Mitigations</h2>
-          <Switch
-            label={`Deck ${BLANKET_DECK} fire blanket`}
-            detail={`Stops ${hotWork.ptwCode} sparks at ${unit.deck_heights_m[BLANKET_DECK].toFixed(1)} m`}
-            on={plan.blanket}
-            onChange={onBlanket}
-          />
+          {canShield && (
+            <Switch
+              label={`Deck ${BLANKET_DECK} fire blanket`}
+              detail={blanketDetail(unit, hotWork)}
+              on={hotWork.fireBlanketZ !== null}
+              disabled={stopped || hotWork.savedBlanketZ !== null}
+              onChange={onBlanket}
+            />
+          )}
           <Switch
             label="Safe slot"
             detail={targetWindow ? `${plan.movedWindow ? "Runs" : "Moves"} ${hotWork.ptwCode} ${plan.movedWindow ? "at" : "to"} ${windowText(targetWindow)}` : "No free window fits this job"}
             on={plan.movedWindow !== null}
-            disabled={targetWindow === null}
+            disabled={stopped || targetWindow === null}
             onChange={onMove}
           />
         </section>

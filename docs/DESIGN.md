@@ -29,7 +29,7 @@ flowchart LR
   Auth["Amplify Gen 3 Better Auth (/auth)"]
   PG["Managed PostgreSQL 17 (btree_gist · pgcrypto · tstzmultirange · RLS)"]
 
-  Browser -- "anon SELECT + STABLE RPCs (<10ms, Zero-Write)" --> DataAPI
+  Browser -- "anon SELECT + STABLE RPCs (Zero-Write)" --> DataAPI
   Browser -- "Optional workspace login" --> Auth
   Browser -- "Promise.all x2 POST /api/demo/race" --> SSR
   SSR -- "Ephemeral session_uuid ACID INSERT -> 201 vs 23P01 -> DELETE" --> PG
@@ -68,11 +68,13 @@ Full verified SQL lives in [SCHEMA.sql](SCHEMA.sql). Because it uses only `btree
 ### RPC Surface
 | Function | Mode | Roles | Purpose |
 |---|---|---|---|
-| `public.simulate_unit_clashes` | `STABLE` (Zero-Write) | `anon, authenticated` | Live 4D GiST buffer + 2D SAT clash check for any wind angle / fire blanket (`<10ms`) |
+| `public.simulate_unit_clashes` | `STABLE` (Zero-Write) | `anon, authenticated` | Live 4D GiST buffer + 2D SAT clash check for any wind angle / fire blanket (~11–35 ms local) |
 | `public.scan_wind_rose` | `STABLE` (Zero-Write) | `anon, authenticated` | 360° 16-sector (`22.5°`) vulnerability sweep in 1 SQL query |
 | `public.find_safe_slots` | `STABLE` (Zero-Write) | `anon, authenticated` | Earliest non-overlapping time slots via PG17 `tstzmultirange` set difference |
-| `public.audit_csv_batch` | `STABLE` (Zero-Write) | `anon, authenticated` | Audits up to 50 imported CSV PTWs in one PG17 4D GiST pass (`<30ms`) |
-| `public.apply_wind_shift` | `SECURITY DEFINER` | `authenticated` | Dynamic wind update → atomically sets exposed permits to `AUTO_SUSPENDED (STOP_WORK)`, resyncs tokens, appends SHA-256 hash |
+| `public.audit_csv_batch` | `STABLE` (Zero-Write) | `anon, authenticated` | Audits up to 50 imported CSV PTWs in one PG17 4D GiST pass (~19 ms local) |
+| `public.apply_wind_shift` | `SECURITY DEFINER` | `authenticated` | Dynamic wind update → atomically sets exposed permits (prioritizing `IGNITION`) to `AUTO_SUSPENDED (STOP_WORK)`, resyncs tokens, appends SHA-256 hash |
+| `public.clone_unit_to_workspace` | `SECURITY DEFINER` | `authenticated` | Clones a public CSB unit + permits into the signed-in user's RLS workspace (`owner_id = auth.uid()`) and appends a `WORKSPACE_CLONED` SHA-256 event |
+| `public.log_permit_action` | `SECURITY DEFINER` | `authenticated` | Appends a tamper-evident SHA-256 audit event for personal workspace permit lifecycle actions |
 
 ---
 
@@ -170,13 +172,13 @@ export interface PlantViewport3DProps {
 
 ---
 
-## 5. UI / UX Polish Remaining Before Production
+## 5. Shipped UI / UX Craft Features
 
-The current prototype ([mockup/index.html](mockup/index.html)) validates the 3-panel desktop + 390px mobile skeleton. Four Craft upgrades will be designed and built into the real Next.js app:
-1. **First-10-Second Guided Focus**: Subtle 1→2→3 progressive cue (`Rotate Wind` → `Deploy Blanket / Auto-Snap` → `Run 2-Supervisor ACID Race`) so first-time judges never hesitate on a crowded control board.
-2. **CSV 50-Row Audit Drawer**: Drop-zone + "Load 50-Permit Turnaround Sample" → displays PG17 audit duration (`<30ms`), clash summary table, and jump-to-clash highlights in the 3D viewport.
-3. **Wind-Shift `STOP WORK` Cascade UX**: Dedicated transition toast + highlighted `AUTO_SUSPENDED` badges + 1-click batch `tstzmultirange` reschedule preview.
-4. **Printable Shift Handover Card (`/print`)**: High-contrast light `@media print` sheet listing active permits, safe wind sectors, and the `pgcrypto` SHA-256 chain head for posting at control-room shift handover.
+All core and stretch engineering workflows are implemented directly in Next.js 16 + Three.js:
+1. **3 Distinct Procedural 3D Plant Silhouettes + CAD Toolbar**: Unique geometries for Alkylation Unit 4, Polysilicon Access Structure (graphite heat-exchanger bank + highlighted sole egress stair), and Downflow Bleaching Tower (central cylindrical tower + wrap-around catwalks + overhead duct), with `Iso` / `Top` / `Side` / `Reset` camera presets and an `8-cell PG17 buffer` overlay toggle.
+2. **4D SQL Tuple & SHA-256 Audit Chain Inspector**: Live left-rail dock displaying actual rows from `public.permit_conflict_tokens` (`rule_id`, `role_side`, `xy_box`, `z_envelope`, `work_window`) and linked SHA-256 hashes from `public.audit_events`.
+3. **Better Auth + RLS Personal Workspace**: Optional one-step sign-in/sign-up to clone any preset into a private `owner_id = auth.uid()` workspace, issue permits under live PG17 4D GiST enforcement (`409 WRITE_CONFLICT`), and commit wind shifts with atomic `AUTO_SUSPENDED` cascades.
+4. **CSV 50-Row Audit Drawer & Printable Shift Handover Card (`/print`)**: Client-side validated CSV audit (~19 ms local PG17 round trip) and high-contrast light `@media print` sheet listing active permits, safe wind sectors, and the `pgcrypto` SHA-256 chain head.
 
 ---
 
